@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/vite.mjs dev",
-    "build": "node scripts/vite.mjs build",
-    "build:js": "node scripts/vite.mjs build --moonbit.target js",
-    "build:wasm-gc": "node scripts/vite.mjs build --moonbit.target wasm-gc",
-    "preview": "node scripts/vite.mjs preview",
+    "dev": "vite",
+    "dev:wasm-gc": "vite --mode wasm-gc",
+    "build": "vite build",
+    "build:js": "vite build --mode js",
+    "build:wasm-gc": "vite build --mode wasm-gc",
+    "preview": "vite preview",
+    "preview:wasm-gc": "vite preview --mode wasm-gc",
     "typecheck": "tsc --noEmit",
     "test": "moonc-vite test --target wasm-gc",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node verify.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -44,9 +44,8 @@
     "pack": "npm run clean && npm run build && npm pack",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "npm run dev -w vite-react-moonbit",
-    "build:wasm": "node examples/vite-react-moonbit/scripts/vite.mjs build --moonbit.target wasm",
-    "build:wasm-gc": "node examples/vite-react-moonbit/scripts/vite.mjs build --moonbit.target wasm-gc",
-    "build:js": "node examples/vite-react-moonbit/scripts/vite.mjs build --moonbit.target js",
+    "build:wasm-gc": "npm run build:wasm-gc -w vite-react-moonbit",
+    "build:js": "npm run build:js -w vite-react-moonbit",
     "typecheck:example": "npm run typecheck -w vite-react-moonbit",
     "test:example": "npm run test -w vite-react-moonbit",
     "verify": "npm run verify -w vite-react-moonbit"

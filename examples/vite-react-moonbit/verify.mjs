@@ -5,8 +5,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
-const exampleRoot = path.resolve(here, '..')
+const exampleRoot = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url)
 const viteBin = path.join(
   path.dirname(require.resolve('vite/package.json')),

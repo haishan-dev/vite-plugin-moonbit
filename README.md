@@ -65,7 +65,6 @@ npm run build          # 编译插件到 dist/
 npm run dev            # 启动示例（默认 js 后端）
 npm run build:js       # 示例构建 js
 npm run build:wasm-gc  # 示例构建 wasm-gc
-# npm run build:wasm   # 线性内存后端，P2 暂未实现
 npm run typecheck      # 插件类型检查
 npm run typecheck:example
 npm run test:example   # 等价 moon test --target wasm-gc
@@ -88,30 +87,30 @@ MoonBit 模块根就是 `examples/vite-react-moonbit`（模块名 `itang/hello_l
 | `js`（默认） | 纯 JS，无 `.wasm` | 所有环境，含 Node/SSR |
 | `wasm-gc` | `.wasm` + 加载器 | 浏览器，需 JS String Builtins（Chrome 131+） |
 
-示例工程通过 `scripts/vite.mjs` 解析 target，再以 `MOONC_BACKEND` 传给 `vite`；`vite.config.ts` 据此选择后端与输出目录。
+示例工程直接用 Vite 原生命令，通过 `--mode` 选择后端；`vite.config.ts` 把 `mode` 映射为 `backend`，`MOONC_BACKEND` 环境变量优先级更高。
 
 ```bash
-npm run build                                # js → dist/js
-npm run build:wasm-gc                        # wasm-gc → dist/wasm-gc
-npm run build:js                             # js
+npm run build           # js（默认）→ dist/js
+npm run build:js        # vite build --mode js
+npm run build:wasm-gc   # vite build --mode wasm-gc
 
-npm run build -- wasm-gc                     # 位置参数
-npm run build -- -- --moonbit.target wasm-gc # 显式 flag（npm 12 需两个 --，npm 10 一个即可）
-node scripts/vite.mjs build --moonbit.target wasm-gc  # 直接调用启动器
+npm run dev             # vite（js）
+npm run dev:wasm-gc     # vite --mode wasm-gc
+
+npm run preview         # vite preview（js）
+npm run preview:wasm-gc # vite preview --mode wasm-gc
 ```
 
-`dev` / `preview` 同理，把 `build` 换成对应命令，例如：
+也可以直接设环境变量。注意 Windows 下 npm 脚本走 cmd，不支持 `MOONC_BACKEND=wasm-gc npm run build` 这种 POSIX 写法，PowerShell 里要分开写：
 
-```bash
-npm run dev -- wasm-gc
-npm run preview -- -- --moonbit.target wasm-gc
+```powershell
+$env:MOONC_BACKEND='wasm-gc'; npm run build
 ```
 
 注意事项：
 
-- `npm run build --moonbit.target ...`（不带 `--`）会被 npm 当成自身配置项，报 `EUNKNOWNCONFIG`；Vite 也不接受未知参数，所以 target 必须经 `scripts/vite.mjs` 转发。
-- 环境变量方式：`MOONC_BACKEND=wasm-gc npm run build`；PowerShell 用 `$env:MOONC_BACKEND='wasm-gc'; npm run build`。
 - 插件配置为 `moonc({ backend: 'js' | 'wasm-gc' | 'auto' })`；`auto` 表示客户端 wasm-gc、SSR/Node 用 js，未设置时默认 `js`。
+- 示例的验收脚本在 `examples/vite-react-moonbit/verify.mjs`，对应 `npm run verify`。
 
 ## 前置要求
 

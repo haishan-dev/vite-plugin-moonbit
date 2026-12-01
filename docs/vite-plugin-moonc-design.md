@@ -851,9 +851,7 @@ examples/
    │  ├─ App.tsx             # 展示 MoonBit 字符串 + 一个交互（age + 1）
    │  ├─ App.css
    │  └─ vite-env.d.ts       # /// <reference types="vite/client" />
-   └─ scripts/
-      ├─ vite.mjs             # 解析 --moonbit.target 后调用 vite build/dev/preview
-      └─ verify.mjs          # 自动化验收脚本（见 §12.5）
+   └─ verify.mjs             # 自动化验收脚本（见 §12.5）
 ```
 
 > MoonBit 侧**不新增包**，直接复用 `examples/moonbit/packages/vite_moonc_lib`：它已经是 `foreign_library`、已有 `#export_name`、已开启 `use-js-builtin-string`，可同时满足 js 与 wasm 两种后端。这样测试项目验证的是「插件 + 现有工具链」的衔接，而不是新造业务代码。若产品希望演示更多交互，实现阶段可在 `examples/moonbit/packages/vite_moonc_lib/hello.mbt` 追加一个 `add(a:Int,b:Int)->Int`（用 `#export_name("add")`），属于可选增量。
@@ -901,7 +899,7 @@ export default function App() {
 | 类型 | `npm run typecheck:example` | `tsc --noEmit` 通过，`virtual:moonbit/*` 无 implicit any |
 | 错误体验 | 在 `hello.mbt` 里删一个花括号保存 | 浏览器错误遮罩显示 `hello.mbt:line:col error[xxxx]: ...`；修复后自动恢复 |
 
-### 12.5 自动化验收脚本设计（`scripts/verify.mjs`）
+### 12.5 自动化验收脚本设计（`verify.mjs`）
 
 纯 Node 实现（`node:child_process` + `node:fs`），不引入测试框架，避免额外依赖：
 
@@ -968,7 +966,7 @@ export default function App() {
 | 8 | `src/index.ts` | 钩子装配：`config` / `configResolved` / `configureServer` / `buildStart` / `resolveId` / `load` / `hotUpdate` / `generateBundle` / `closeServer` |
 | 9 | `src/dts.ts`（P1） | mbti 解析 + `#export_name` 提取 + TS 映射表 |
 | 10 | `examples/vite-react-moonbit/*` | 按 §12.2；`vite.config.ts` 用 `projectRoot: '../moonbit'`，依赖 `"vite-plugin-moonc": "file:../.."` |
-| 11 | `examples/vite-react-moonbit/scripts/verify.mjs` | 按 §12.5 |
+| 11 | `examples/vite-react-moonbit/verify.mjs` | 按 §12.5 |
 | 12 | `examples/moonbit/justfile.nu` 增量 | 按 §10.5；只新增 `web:*`，不动现有 `main run*` / `main test` |
 | 13 | `.gitignore` 增量 | 已含 `node_modules/`、`dist/`、`dist-js/`、`dist-wasm/`、`moonbit-env.d.ts`、`.vite-moonc/`、`_build`、`.mooncakes/` |
 
