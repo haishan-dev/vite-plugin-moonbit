@@ -55,8 +55,8 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
   const validated = new Set<string>()
   /** 正在进行 hotUpdate 的模块：此时由 hotUpdate 返回受影响的模块，跳过整页刷新 */
   const hotUpdateModules = new Set<string>()
-  /** 最近一次构建中内容变化的包（按模块名） */
-  const lastChangedPackages = new Map<string, string[]>()
+  /** 同一模块的并发 hotUpdate 共享一次重建，避免后一次空构建覆盖变化结果 */
+  const hotUpdateTasks = new Map<string, Promise<string[]>>()
 
   const profileFor = (): MooncProfile =>
     config.command === 'build' ? options.profile.build : options.profile.dev
@@ -66,9 +66,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     if (scheduler) return scheduler
     scheduler = new BuildScheduler({ cli, ws: module.workspace, options, log })
     scheduler.onBuild = (_result, info) => {
-      lastChangedPackages.set(module.name, [
-        ...new Set(info.changedPackages.map((pkg) => pkg.pkgPath)),
-      ])
       if (
         config.command === 'serve' &&
         devServer &&
@@ -215,8 +212,45 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     devServer.environments.client?.hot?.send?.({ type: 'full-reload' })
   }
 
-  /** 只失效指定包相关的虚拟模块，返回节点供 Vite 做 HMR 传播。 */
-  function invalidatePackageModules(
+  function hashSnapshot(): Map<string, string> {
+    const snapshot = new Map<string, string>()
+    for (const entry of project.allPackages()) {
+      const scheduler = schedulers.get(entry.module.name)
+      if (!scheduler) continue
+      for (const backend of ['js', 'wasm-gc'] as const) {
+        const hash = scheduler.getHash(entry.pkgPath, backend)
+        if (hash) snapshot.set(`${entry.module.name}|${entry.pkgPath}|${backend}`, hash)
+      }
+    }
+    return snapshot
+  }
+
+  function changedPackagesSince(before: Map<string, string>, moduleName: string): string[] {
+    const changed = new Set<string>()
+    for (const [key, hash] of hashSnapshot()) {
+      const [name, pkgPath] = key.split('|')
+      if (name === moduleName && before.get(key) !== hash) changed.add(pkgPath)
+    }
+    return [...changed]
+  }
+
+  /** 同一模块的并发 hotUpdate 共享一次重建，返回内容变化的包。 */
+  function rebuildForHotUpdate(module: MoonModule): Promise<string[]> {
+    const running = hotUpdateTasks.get(module.name)
+    if (running) return running
+    const task = (async () => {
+      const before = hashSnapshot()
+      await schedulerFor(module).rebuildAll()
+      return changedPackagesSince(before, module.name)
+    })()
+    hotUpdateTasks.set(module.name, task)
+    void task.finally(() => {
+      if (hotUpdateTasks.get(module.name) === task) hotUpdateTasks.delete(module.name)
+    })
+    return task
+  }
+
+  /** 只失效指定包相关的虚拟模块，返回节点供 Vite 做 HMR 传播。 */  function invalidatePackageModules(
     pkgPaths: string[],
     environment: { moduleGraph: unknown },
   ): EnvironmentModuleNode[] {
@@ -591,8 +625,9 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const module = project.findModuleForFile(context.file)
       if (!module || !module.workspace.isWatchedFile(context.file)) return []
       hotUpdateModules.add(module.name)
+      let changed: string[]
       try {
-        await schedulerFor(module).rebuildAll()
+        changed = await rebuildForHotUpdate(module)
       } catch (error) {
         log.error(
           `MoonBit 重编译失败：${error instanceof Error ? error.message : String(error)}`,
@@ -601,7 +636,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       } finally {
         hotUpdateModules.delete(module.name)
       }
-      const changed = lastChangedPackages.get(module.name) ?? []
       if (changed.length === 0) return []
       const updated = invalidatePackageModules(changed, this.environment)
       if (updated.length === 0) return []
