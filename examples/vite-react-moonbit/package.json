@@ -4,12 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:js": "node scripts/build-backend.mjs js",
-    "build:wasm": "node scripts/build-backend.mjs wasm",
-    "build:wasm-gc": "node scripts/build-backend.mjs wasm-gc",
-    "preview": "vite preview --outDir dist/js",
+    "dev": "node scripts/vite.mjs dev",
+    "build": "node scripts/vite.mjs build",
+    "build:js": "node scripts/vite.mjs build --moonbit.target js",
+    "build:wasm-gc": "node scripts/vite.mjs build --moonbit.target wasm-gc",
+    "preview": "node scripts/vite.mjs preview",
     "typecheck": "tsc --noEmit",
     "verify": "node scripts/verify.mjs"
   },

@@ -63,12 +63,20 @@ vite-moonc/                        # 仓库根 = npm 包 @haishan-dev/vite-plugi
 npm install
 npm run build          # 编译插件到 dist/
 npm run dev            # 启动 examples/vite-react-moonbit（默认 js 后端）
-npm run build:wasm-gc  # 构建示例：MoonBit -> wasm-gc（默认）
-npm run build:js       # 构建示例：MoonBit -> js
+npm run build:js       # 示例切到 js
+npm run build:wasm-gc  # 示例切到 wasm-gc
 # npm run build:wasm   # 线性内存后端，P2 暂未实现
 npm run typecheck      # 插件类型检查
 npm run typecheck:example
 npm run verify         # 示例项目自动化验收
+```
+
+backend 也可用统一参数切换（`dev` / `preview` 同理，把 `build` 换成对应命令）：
+
+```bash
+npm run build:wasm-gc                        # 推荐：脚本内置 target
+npm run build -- wasm-gc                     # 位置参数
+npm run build -- -- --moonbit.target wasm-gc # 显式 flag（npm 12 需要两个 --）
 ```
 
 MoonBit 模块根就是 `examples/vite-react-moonbit`（模块名 `itang/hello_lib`，`source = "src"`），包位于 `src/hello_mbt`。示例把 `moonbit-env.d.ts` 生成到 `src/`，由 tsconfig 的 `include: ["src"]` 自动纳入。

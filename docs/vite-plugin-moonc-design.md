@@ -850,7 +850,7 @@ examples/
    │  ├─ App.css
    │  └─ vite-env.d.ts       # /// <reference types="vite/client" />
    └─ scripts/
-      ├─ build-backend.mjs   # 以指定 backend 调用 vite build
+      ├─ vite.mjs             # 解析 --moonbit.target 后调用 vite build/dev/preview
       └─ verify.mjs          # 自动化验收脚本（见 §12.5）
 ```
 
