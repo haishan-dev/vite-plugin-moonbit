@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "itang/hello_lib/hello_mbt"
+
+// Values
+pub fn createUser(String, Int32) -> User
+
+pub fn get_age(User) -> Int32
+
+pub fn get_name(User) -> String
+
+pub fn hello(String) -> String
+
+// Errors
+
+// Types and methods
+pub struct User {
+  name : String
+  age : Int32
+}
+pub fn User::get_name(Self) -> String
+
+// Type aliases
+
+// Traits
