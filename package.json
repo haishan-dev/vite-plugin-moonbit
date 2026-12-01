@@ -37,6 +37,8 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "pack": "npm run clean && npm run build && npm pack",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "npm run dev -w vite-react-moonbit",
     "build:wasm": "npm run build:wasm -w vite-react-moonbit",
