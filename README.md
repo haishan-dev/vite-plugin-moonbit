@@ -1,14 +1,28 @@
 # @haishan-dev/vite-plugin-moonbit
 
-让 MoonBit 像 TypeScript 一样参与 `vite dev` / `vite build` 的 Vite 插件：同一份前端工程里混用 `.ts/.tsx` 与 `.mbt`，构建时把 MoonBit 产出为 **js / wasm（线性内存）/ wasm-gc**。当前已实现 `js` 与 `wasm-gc`，线性 `wasm` 为 P2 规划项。
+A Vite plugin that brings MoonBit into the normal Vite workflow: import MoonBit packages from TS/JS with plain module specifiers, and let `vite dev` / `vite build` compile them on demand.
 
-设计文档：[docs/vite-plugin-moonc-design.md](docs/vite-plugin-moonc-design.md)
+Supported backends: `js` (default) and `wasm-gc`. The linear-memory `wasm` backend is planned for P2 and is not implemented yet.
 
-## 安装
+Design document (Chinese): [docs/vite-plugin-moonc-design.md](docs/vite-plugin-moonc-design.md)
+
+中文文档：[README_zh.md](README_zh.md)
+
+## Requirements
+
+- Node.js >= 20.19
+- MoonBit toolchain `moon` >= 0.1.20261126 (requires `moon build --output-json`)
+- `wasm-gc` in the browser requires JS String Builtins (Chrome 131+). Use the `js` backend for Node/SSR.
+
+## Installation
 
 ```bash
 npm i -D @haishan-dev/vite-plugin-moonbit
 ```
+
+`vite` >= 6 is a peer dependency.
+
+## Quick start
 
 ```ts
 // vite.config.ts
@@ -16,14 +30,12 @@ import { defineConfig } from 'vite'
 import moonc from '@haishan-dev/vite-plugin-moonbit'
 
 export default defineConfig({
-  // 默认 backend 为 js；需要 wasm 时传 { backend: 'wasm-gc' }
+  // Defaults to the "js" backend; pass { backend: 'wasm-gc' } when needed.
   plugins: [moonc()],
 })
 ```
 
-## 依赖与 import
-
-`package.json` 的 `moonbit.dependencies` 只登记**本地** MoonBit 模块（不是 npm 依赖）：
+Declare local MoonBit modules in `package.json` (these are not npm dependencies):
 
 ```json
 {
@@ -35,85 +47,107 @@ export default defineConfig({
 }
 ```
 
-业务代码按 `<module>/<pkg>` 直接 import，插件按当前 backend 构建对应产物：
+Then import them by `<module>/<package>`:
 
 ```ts
-import { render } from 'itang/hello_lib/markdown_lib'
+import { hello } from 'itang/hello_lib/hello_mbt'
 ```
 
-- 目标包必须是 `foreign_library` 且有 `#export_name`，才会产出可 import 的模块。
-- mooncakes 依赖（如 `riantr/moonbit_markdown`）在 `moon.mod` 中声明，再用一个本地 `foreign_library` 包装包暴露需要的 API，例如示例里的 `src/markdown_lib`。
+Notes:
 
-## 仓库结构
+- A package must be a `foreign_library` and export functions via `#export_name` to be importable.
+- mooncakes dependencies (e.g. `riantr/moonbit_markdown`) belong in `moon.mod`. To expose their APIs to TS/JS, add a local `foreign_library` wrapper package, such as `src/markdown_lib` in the example.
+
+## How it works
+
+- When a declared MoonBit package is imported, the plugin runs `moon build --target <backend>` and records the artifact paths from `--output-json`.
+- `js`: the virtual module re-exports the compiled `.js`, so Vite bundles it like ordinary code.
+- `wasm-gc`: the virtual module contains a loader. In dev the `.wasm` is served from `/__moonc/wasm/...`; in build it is emitted as a hashed asset.
+- Type declarations are written to `moonbit-env.d.ts` (configurable). The `js` backend reuses MoonBit's official `.d.ts`; `wasm-gc` is generated from the package `.mbti`.
+
+## Configuration
+
+```ts
+moonc({
+  backend: 'js',
+  profile: { dev: 'debug', build: 'release' },
+  types: { outFile: 'src/moonbit-env.d.ts' },
+})
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `projectRoot` | nearest `moon.mod` from Vite root | MoonBit module root |
+| `backend` | `'js'` | `'js'` / `'wasm-gc'` / `'auto'` (`auto` = wasm-gc for client, js for SSR) |
+| `profile` | `{ dev: 'debug', build: 'release' }` | `moon build` profile; `build` adds `--release` |
+| `types` | `true` | `false` disables declarations; `{ outFile }` changes the output path |
+| `watch` | `{ debounce: 80 }` | dev rebuild debounce; `false` disables watching |
+| `ssr` | `'auto'` | SSR strategy: `'js'` / `'error'`; wasm-gc is rejected for SSR |
+| `wasm.loadMode` | `'tla'` | `'tla'` exports the module directly; `'manual'` exports `init()` |
+| `wasm.builtins` | `true` | Enable JS String Builtins |
+| `wasm.importedStringConstants` | `'_'` | Must match the module name in `moon.pkg` |
+| `moonBin` | `'moon'` | Path to the `moon` executable |
+| `extraArgs` | `[]` | Extra arguments for `moon build`, e.g. `['--deny-warn']` |
+| `targetDir` | none | `--target-dir`; defaults to reusing the repo `_build` cache |
+| `timeout` | `120000` | Build timeout in ms |
+| `logLevel` | `'info'` | `'silent'` / `'info'` / `'debug'` |
+
+## Backends
+
+One build produces one backend.
+
+| Backend | Output | Use case |
+| --- | --- | --- |
+| `js` (default) | Plain JS, no `.wasm` | Everywhere, including Node/SSR |
+| `wasm-gc` | `.wasm` + loader | Browsers with JS String Builtins |
+
+Select the backend through the plugin option. The example project additionally maps `vite --mode js|wasm-gc` to the option and honors `MOONC_BACKEND`; that mapping lives in the example's `vite.config.ts`, not in the plugin.
+
+## Hot updates
+
+- Editing `.mbt`, `moon.pkg`, or `moon.mod` triggers an incremental rebuild.
+- Only packages whose artifacts changed are invalidated, and their virtual modules are returned to Vite for HMR. Without an HMR boundary, Vite falls back to a full reload.
+- MoonBit modules outside the Vite root are rebuilt and refreshed with a full page reload.
+
+## CLI
+
+```bash
+npx moonc-vite test [--root <dir>] [args...]
+```
+
+Runs `moon test` in the nearest `moon.mod` directory and forwards the remaining arguments.
+
+## Type declarations
+
+- Generated at Vite startup and refreshed after builds; the default file is `<vite root>/moonbit-env.d.ts`.
+- Add the file to your `tsconfig` (`include`) or point `types.outFile` into an included directory.
+- `js` declarations come from MoonBit's official `.d.ts`; `wasm-gc` declarations come from `.mbti` and only cover basic types across the boundary.
+- The file is generated output: either keep it out of version control and generate before typechecking, or commit it and keep it in sync.
+
+## Repository example
 
 ```
-vite-plugin-moonbit/               # 仓库根 = npm 包 @haishan-dev/vite-plugin-moonbit
-├─ src/                            # 插件源码（TS）
-├─ dist/                           # tsc 产物（git 忽略）
-├─ docs/                           # 设计文档
-└─ examples/
-   └─ vite-react-moonbit/          # Vite + TS + React + MoonBit 测试项目；moon.mod 在根，source = "src"
-      └─ src/
-         └─ hello_mbt/             # MoonBit 包 itang/hello_lib/hello_mbt（foreign_library）
+examples/vite-react-moonbit/
+├─ moon.mod              # module rooted here, source = "src"
+├─ src/hello_mbt/        # MoonBit package (foreign_library)
+├─ src/markdown_lib/     # wrapper around a mooncakes package
+└─ verify.mjs            # automated acceptance script
 ```
 
-## 快速开始
+Development commands in this repository:
 
 ```bash
 npm install
-npm run build          # 编译插件到 dist/
-npm run dev            # 启动示例（默认 js 后端）
-npm run build:js       # 示例构建 js
-npm run build:wasm-gc  # 示例构建 wasm-gc
-npm run typecheck      # 插件类型检查
+npm run build          # compile the plugin to dist/
+npm run dev            # start the example (js backend)
+npm run build:js       # build the example with js
+npm run build:wasm-gc  # build the example with wasm-gc
+npm run typecheck      # type-check the plugin
 npm run typecheck:example
-npm run test:example   # 等价 moon test --target wasm-gc
-npm run verify         # 示例项目自动化验收
+npm run test:example   # equals moon test --target wasm-gc
+npm run verify         # acceptance suite for the example
 ```
 
-MoonBit 模块根就是 `examples/vite-react-moonbit`（模块名 `itang/hello_lib`，`source = "src"`），包位于 `src/hello_mbt`；`moonbit-env.d.ts` 生成到 `src/`，由 tsconfig 的 `include: ["src"]` 自动纳入。
+## License
 
-## CLI 与热更新
-
-- `moonc-vite test [--root <dir>] [args...]`：在最近的 `moon.mod` 目录执行 `moon test`，参数原样转发；仓库内可用 `npm run test:example`。
-- dev 下修改 `.mbt` 会按包失效虚拟模块并返回 Vite HMR 更新；没有 HMR 边界时由 Vite 自动回退整页刷新。Vite root 外的本地依赖模块仍走重建 + 整页刷新。
-
-## Backend 切换
-
-插件支持 `js` / `wasm-gc`（线性 `wasm` 暂未实现），默认 `js`。一次构建只产出一种后端，输出到 `dist/<backend>`：
-
-| backend | 产物 | 适用场景 |
-| --- | --- | --- |
-| `js`（默认） | 纯 JS，无 `.wasm` | 所有环境，含 Node/SSR |
-| `wasm-gc` | `.wasm` + 加载器 | 浏览器，需 JS String Builtins（Chrome 131+） |
-
-示例工程直接用 Vite 原生命令，通过 `--mode` 选择后端；`vite.config.ts` 把 `mode` 映射为 `backend`，`MOONC_BACKEND` 环境变量优先级更高。
-
-```bash
-npm run build           # js（默认）→ dist/js
-npm run build:js        # vite build --mode js
-npm run build:wasm-gc   # vite build --mode wasm-gc
-
-npm run dev             # vite（js）
-npm run dev:wasm-gc     # vite --mode wasm-gc
-
-npm run preview         # vite preview（js）
-npm run preview:wasm-gc # vite preview --mode wasm-gc
-```
-
-也可以直接设环境变量。注意 Windows 下 npm 脚本走 cmd，不支持 `MOONC_BACKEND=wasm-gc npm run build` 这种 POSIX 写法，PowerShell 里要分开写：
-
-```powershell
-$env:MOONC_BACKEND='wasm-gc'; npm run build
-```
-
-注意事项：
-
-- 插件配置为 `moonc({ backend: 'js' | 'wasm-gc' | 'auto' })`；`auto` 表示客户端 wasm-gc、SSR/Node 用 js，未设置时默认 `js`。
-- 示例的验收脚本在 `examples/vite-react-moonbit/verify.mjs`，对应 `npm run verify`。
-
-## 前置要求
-
-- Node.js >= 20.19
-- MoonBit 工具链（`moon`）>= 0.1.20261126，需支持 `moon build --output-json`
-- 浏览器端 wasm 目标需要支持 JS String Builtins 的运行时（Chrome 131+）；Node/SSR 请使用 `js` 后端
+[MIT](LICENSE)

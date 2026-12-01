@@ -2,15 +2,17 @@
   "name": "@haishan-dev/vite-plugin-moonbit",
   "version": "0.1.0",
   "description": "Vite plugin for MoonBit: import MoonBit packages in TS/JS, build to wasm-gc or js",
+  "license": "MIT",
   "keywords": [
     "moonbit",
+    "vite",
+    "vite-plugin",
     "wasm",
-    "wasm-gc",
-    "vite-plugin"
+    "wasm-gc"
   ],
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/haishan-dev/vite-plugin-moonbit.git"
+    "url": "git+https://github.com/haishan-dev/vite-plugin-moonbit.git"
   },
   "homepage": "https://github.com/haishan-dev/vite-plugin-moonbit#readme",
   "bugs": {
@@ -33,7 +35,9 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README_zh.md",
+    "LICENSE"
   ],
   "workspaces": [
     "examples/*"
@@ -42,6 +46,7 @@
     "build": "tsc -p tsconfig.build.json",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "pack": "npm run clean && npm run build && npm pack",
+    "prepublishOnly": "npm run clean && npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "npm run dev -w vite-react-moonbit",
     "build:wasm-gc": "npm run build:wasm-gc -w vite-react-moonbit",
