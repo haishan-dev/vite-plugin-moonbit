@@ -1,0 +1,11 @@
+import {
+  "riantr/moonbit_markdown/src/md" @md,
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "+js+wasm+wasm-gc+native"
+
+options(
+  link: { "wasm-gc": { "use-js-builtin-string": true } },
+)

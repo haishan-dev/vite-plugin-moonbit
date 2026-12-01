@@ -1,0 +1,15 @@
+target/
+.mooncakes/
+
+_build
+
+node_modules/
+dist/
+*.tgz
+moonbit-env.d.ts
+.vite-moonc/
+.chrome-profile*/
+
+.trae/
+.screenshots/
+

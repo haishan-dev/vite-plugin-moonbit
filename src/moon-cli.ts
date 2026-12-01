@@ -1,0 +1,211 @@
+import { spawn } from 'node:child_process'
+import type { MoonDiagnostic } from './logger.js'
+import { mooncError, type MooncBackend, type MooncProfile } from './options.js'
+
+export interface MoonArtifact {
+  package: string
+  target_backend: string
+  path: string
+  /** 请求该产物的包路径（由调度器填充） */
+  pkgPath?: string
+}
+
+export interface MoonBuildRequest {
+  moonRoot: string
+  backend: MooncBackend
+  profile: MooncProfile
+  packages: string[]
+  targetDir?: string
+}
+
+export interface MoonBuildResult {
+  ok: boolean
+  backend: MooncBackend
+  profile: MooncProfile
+  artifacts: MoonArtifact[]
+  diagnostics: MoonDiagnostic[]
+  durationMs: number
+  exitCode: number | null
+  command: string
+  stderr: string
+}
+
+export interface MoonCLIOptions {
+  moonBin: string
+  extraArgs: string[]
+  timeout: number
+  debug: (message: string) => void
+}
+
+const EXPECTED_MOON_VERSION = '0.1.20261126'
+
+export function targetForBackend(backend: MooncBackend): string {
+  switch (backend) {
+    case 'js':
+      return 'js'
+    case 'wasm':
+      return 'wasm'
+    case 'wasm-gc':
+      return 'wasm-gc'
+  }
+}
+
+/** 只允许通过 `moon build --output-json` 的 artifact 事件发现产物（D1 / DC-1）。 */
+export class MoonCLI {
+  constructor(private readonly opts: MoonCLIOptions) {}
+
+  async build(req: MoonBuildRequest): Promise<MoonBuildResult> {
+    const args = [
+      'build',
+      '--target',
+      targetForBackend(req.backend),
+      ...(req.profile === 'release' ? ['--release'] : []),
+      ...this.opts.extraArgs,
+      ...(req.targetDir ? ['--target-dir', req.targetDir] : []),
+      '--output-json',
+      ...[...req.packages].sort(),
+    ]
+    const command = `${this.opts.moonBin} ${args.join(' ')}`
+    const startedAt = Date.now()
+    const { code, stdout, stderr } = await this.spawnMoon(args, req.moonRoot)
+    const artifacts: MoonArtifact[] = []
+    const diagnostics: MoonDiagnostic[] = []
+
+    for (const line of stdout.split(/\r?\n/)) {
+      const trimmed = line.trim()
+      if (!trimmed) continue
+      let message: unknown
+      try {
+        message = JSON.parse(trimmed)
+      } catch {
+        this.opts.debug(`moon stdout: ${trimmed}`)
+        continue
+      }
+      if (!message || typeof message !== 'object') continue
+      const record = message as Record<string, unknown>
+      if (record.$message_type === 'artifact') {
+        artifacts.push({
+          package: String(record.package ?? ''),
+          target_backend: String(record.target_backend ?? ''),
+          path: String(record.path ?? ''),
+        })
+      } else if (record.$message_type === 'diagnostic') {
+        diagnostics.push({
+          level: String(record.level ?? 'error'),
+          error_code:
+            typeof record.error_code === 'number' ? record.error_code : undefined,
+          path: typeof record.path === 'string' ? record.path : undefined,
+          loc: typeof record.loc === 'string' ? record.loc : undefined,
+          message: String(record.message ?? ''),
+          context: typeof record.context === 'string' ? record.context : undefined,
+        })
+      } else {
+        this.opts.debug(`moon message: ${trimmed}`)
+      }
+    }
+
+    const hasError = diagnostics.some((d) => d.level === 'error')
+    return {
+      ok: code === 0 && !hasError,
+      backend: req.backend,
+      profile: req.profile,
+      artifacts,
+      diagnostics,
+      durationMs: Date.now() - startedAt,
+      exitCode: code,
+      command,
+      stderr: stderr.trim(),
+    }
+  }
+
+  /** 读取 moon 版本（失败返回 null，仅用于 warn，不阻塞）。 */
+  async version(moonRoot: string): Promise<string | null> {
+    try {
+      const { code, stdout } = await this.spawnMoon(['version'], moonRoot)
+      if (code !== 0) return null
+      const match = /moon\s+(\d+\.\d+\.\d+(?:[-+][\w.]+)?)/.exec(stdout)
+      return match?.[1] ?? null
+    } catch {
+      return null
+    }
+  }
+
+  static isOlderVersion(version: string | null): boolean {
+    if (!version) return false
+    const normalize = (v: string) => {
+      const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v)
+      return m ? Number(`${m[1].padStart(4, '0')}${m[2].padStart(4, '0')}${m[3].padStart(4, '0')}`) : null
+    }
+    const actual = normalize(version)
+    const expected = normalize(EXPECTED_MOON_VERSION)
+    return actual !== null && expected !== null && actual < expected
+  }
+
+  private spawnMoon(
+    args: string[],
+    cwd: string,
+  ): Promise<{ code: number | null; stdout: string; stderr: string }> {
+    return new Promise((resolvePromise, reject) => {
+      let child: ReturnType<typeof spawn>
+      try {
+        child = spawn(this.opts.moonBin, args, {
+          cwd,
+          windowsHide: true,
+          env: {
+            ...process.env,
+            NO_COLOR: '1',
+            RUST_LOG: 'error',
+          },
+        })
+      } catch (error) {
+        reject(this.binError(error))
+        return
+      }
+
+      let stdout = ''
+      let stderr = ''
+      let settled = false
+      const timer = setTimeout(() => {
+        if (settled) return
+        settled = true
+        child.kill()
+        reject(
+          mooncError(
+            `moon 构建超时（${this.opts.timeout}ms），可通过 options.timeout 调整。命令：${this.opts.moonBin} ${args.join(' ')}`,
+          ),
+        )
+      }, this.opts.timeout)
+
+      child.stdout?.setEncoding('utf8')
+      child.stderr?.setEncoding('utf8')
+      child.stdout?.on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      child.stderr?.on('data', (chunk: string) => {
+        stderr += chunk
+      })
+      child.on('error', (error) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        reject(this.binError(error))
+      })
+      child.on('close', (code) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolvePromise({ code, stdout, stderr })
+      })
+    })
+  }
+
+  private binError(error: unknown): Error {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code
+    if (code === 'ENOENT') {
+      return mooncError(
+        `找不到 moon 可执行文件，请安装 MoonBit 工具链或设置 options.moonBin（当前：${this.opts.moonBin}）`,
+      )
+    }
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}

@@ -1,0 +1,3 @@
+# 行尾统一 LF：Windows 也签出 LF（优先于 core.autocrlf），避免格式化后出现
+# 只差行尾的假改动；Linux 上行为一致。二进制由 text=auto 自行识别，不做转换。
+* text=auto eol=lf
