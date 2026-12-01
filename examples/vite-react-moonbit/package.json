@@ -9,7 +9,7 @@
     "build:js": "node scripts/build-backend.mjs js",
     "build:wasm": "node scripts/build-backend.mjs wasm",
     "build:wasm-gc": "node scripts/build-backend.mjs wasm-gc",
-    "preview": "vite preview --outDir dist/wasm-gc",
+    "preview": "vite preview --outDir dist/js",
     "typecheck": "tsc --noEmit",
     "verify": "node scripts/verify.mjs"
   },

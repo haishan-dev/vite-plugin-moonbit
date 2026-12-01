@@ -16,7 +16,8 @@ import { defineConfig } from 'vite'
 import moonc from '@haishan-dev/vite-plugin-moonbit'
 
 export default defineConfig({
-  plugins: [moonc({ backend: 'wasm-gc' })],
+  // 默认 backend 为 js；需要 wasm 时传 { backend: 'wasm-gc' }
+  plugins: [moonc()],
 })
 ```
 
@@ -61,7 +62,7 @@ vite-moonc/                        # 仓库根 = npm 包 @haishan-dev/vite-plugi
 ```bash
 npm install
 npm run build          # 编译插件到 dist/
-npm run dev            # 启动 examples/vite-react-moonbit（默认 wasm-gc 后端）
+npm run dev            # 启动 examples/vite-react-moonbit（默认 js 后端）
 npm run build:wasm-gc  # 构建示例：MoonBit -> wasm-gc（默认）
 npm run build:js       # 构建示例：MoonBit -> js
 # npm run build:wasm   # 线性内存后端，P2 暂未实现

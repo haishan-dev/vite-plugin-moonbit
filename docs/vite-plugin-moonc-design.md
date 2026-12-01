@@ -296,7 +296,7 @@ export interface MooncOptions {
   /** 必填：要参与构建的 MoonBit 包（显式声明，不做隐式全量扫描） */
   packages: (string | MooncPackageSpec)[]
 
-  /** 全局默认后端，默认 'wasm'；'auto' = 客户端 wasm、SSR/Node 用 js */
+  /** 全局默认后端，默认 'js'；'auto' = 客户端 wasm、SSR/Node 用 js */
   backend?: MooncBackend | 'auto'
 
   /** 编译 profile。默认 dev='debug'、build='release' */
@@ -339,7 +339,7 @@ export interface MooncOptions {
 
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
-| `backend` | `'wasm'` | 需求是「能构建 wasm 或 js」，wasm 为默认卖点 |
+| `backend` | `'js'` | 默认选兼容性最好的 js；需要 wasm 时显式传 `'wasm-gc'` |
 | `profile.dev` | `'debug'` | 增量快、诊断全 |
 | `profile.build` | `'release'` | 体积与性能 |
 | `watch.debounce` | `80` | 编辑器保存常连发多次事件 |
@@ -620,7 +620,7 @@ wasm 的 TLA 入口要求目标环境支持顶层 await：
 | `backend` | moon 命令 | 对 `moon.pkg` 的要求 | 产物 | 运行时要求 | 适用 |
 | --- | --- | --- | --- | --- | --- |
 | `'js'` | `--target js` | `pkgtype(kind:"foreign_library")`，函数加 `#export_name` | `.js`（ESM） | 任意 ES2020+ 环境（浏览器 / Node / Bun / Deno） | SSR、Node 脚本、兼容性优先 |
-| `'wasm'`（默认） | `--target wasm-gc` | 同上 + `link: {"wasm-gc": {"use-js-builtin-string": true}}` | `.wasm` | 浏览器（Chrome 131+ / 现代 Edge、Safari、Firefox 近期版本） | 浏览器端默认，体积小、字符串零拷贝 |
+| `'wasm'`（映射 wasm-gc） | `--target wasm-gc` | 同上 + `link: {"wasm-gc": {"use-js-builtin-string": true}}` | `.wasm` | 浏览器（Chrome 131+ / 现代 Edge、Safari、Firefox 近期版本） | 浏览器端可选，体积小、字符串零拷贝 |
 | `'wasm-linear'`（P2） | `--target wasm` | 同上 + `link: {"wasm": {"export-memory-name": "memory"}}` | `.wasm` + 生成编组 glue | 任意支持 wasm MVP 的环境 | 需要共享线性内存 / 非浏览器宿主 |
 
 ### 9.2 选择逻辑
@@ -1099,7 +1099,7 @@ $env:DEBUG='vite-plugin-moonc*'; npm run dev
 ## 16. 开放问题（需用户/架构验收人拍板）
 
 1. **插件包名**：`vite-plugin-moonc`（本文采用）vs `vite-plugin-moonbit`。前者与仓库名一致，后者更直白；重命名成本低但要在实现前定。
-2. **默认后端**：本文取 `wasm`（差异化卖点、浏览器性能更好，但要求现代浏览器）；若目标用户以兼容性为先，可改为 `js`。
+2. **默认后端**：默认取 `js`（兼容性最好）；wasm-gc 性能更好但要求现代浏览器，可显式开启。
 3. **是否要求 `#export_name`**：本文把它作为导出契约（与 moon 官方推荐一致，`link.*.exports` 已标记 deprecated）。若团队想兼容旧写法，需要额外的解析分支。
 4. **`wasm-linear` 是否纳入 P1**：取决于是否有非浏览器宿主需求。
 5. **类型生成的性能**：每次构建后扫描 `.mbt` + `.mbti` 的耗时未实测；若大项目明显变慢，需要增量（按 mtime 缓存）。

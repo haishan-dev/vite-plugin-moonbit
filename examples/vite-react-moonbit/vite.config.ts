@@ -4,7 +4,7 @@ import moonc from '@haishan-dev/vite-plugin-moonbit'
 
 const requested = process.env.MOONC_BACKEND
 const backend: 'js' | 'wasm' | 'wasm-gc' =
-  requested === 'js' || requested === 'wasm' || requested === 'wasm-gc' ? requested : 'wasm-gc'
+  requested === 'js' || requested === 'wasm' || requested === 'wasm-gc' ? requested : 'js'
 
 // MoonBit 模块依赖来自 package.json 的 moonbit.dependencies，
 // 业务代码直接用 "<module>/<pkg>" 裸包名 import。

@@ -33,7 +33,7 @@ export interface MooncOptions {
    */
   packages?: (string | MooncPackageSpec)[]
 
-  /** 全局默认后端，默认 'wasm-gc'；'auto' = 客户端 wasm-gc、SSR/Node 用 js */
+  /** 全局默认后端，默认 'js'；'auto' = 客户端 wasm-gc、SSR/Node 用 js */
   backend?: MooncBackend | 'auto'
 
   /** 编译 profile。默认 dev='debug'、build='release' */
@@ -138,7 +138,7 @@ export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptio
     return spec
   })
 
-  const backend = raw.backend ?? 'wasm-gc'
+  const backend = raw.backend ?? 'js'
   if (backend !== 'auto') {
     assertBackend(backend, 'options.backend')
     assertImplementedBackend(backend, 'options.backend')
