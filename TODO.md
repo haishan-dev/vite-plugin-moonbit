@@ -10,26 +10,25 @@
 - 实测 moon 0.1.20261126：`moon build --target js` 会在 `_build/js/<profile>/build/<pkg>/` 下产出 `<pkg>.d.ts` 与 `moonbit.d.ts`，debug 和 release 都有；`--target wasm-gc` 不产出 d.ts。
 - 结论：js 后端直接采用官方声明；wasm-gc 因官方不产出，保留最小生成，但输入改为 `moon info` 的 mbti，不再正则扫源码。
 
-**调整**
+**调整（已完成）**
 
-1. js 后端：`ensurePackage` 成功后，从产物同目录读取 `<pkg>.d.ts`，聚合进 `moonbit-env.d.ts` 的 `declare module`。处理 `moonbit.d.ts` 的引用：复制一份到输出目录并改写 `import type ... from "./moonbit.d.ts"`。
-2. wasm-gc：声明改由 `moon info` 生成的 `.mbti` 驱动，导出面仍限制为基础类型。
-3. 删除 `dts.ts` 中 js 路径的自定义签名解析；保留 wasm-gc 的精简实现作为兜底。
-4. 可选 CLI `moonc-vite dts`：语义是「构建 + 收集声明」，内部需要 `moon build --target js`；用于发布 lib 或 CI 前置。若 CI 固定先 build，可不做。
-5. `bin` 命名为 `moonc-vite`（`moonc` 已被官方编译器占用）。
+1. js 后端：`ensurePackage` 成功后，从产物同目录读取 `<pkg>.d.ts`，内联进 `moonbit-env.d.ts` 的 `declare module`；`moonbit.d.ts` 作为全局 `declare namespace MoonBit` 注入一次，包声明里的 `MoonBit.*` 引用直接生效。
+2. wasm-gc：声明由 `.mbti` 驱动（缺失时回退源码签名），导出面仍限制为基础类型。
+3. js 路径不再使用正则解析源码签名；wasm-gc 保留精简实现作为兜底。
+4. 类型生成时机：wasm-gc 在 `configResolved` 生成；js 在 `buildStart`、dev 首次构建完成后、以及每次 `ensurePackage` 成功后刷新。
+5. 待办：可选 CLI `moonc-vite dts`（语义是「构建 + 收集声明」，需要 `moon build --target js`）；若 CI 固定先 build，可不做。`bin` 命名 `moonc-vite`（`moonc` 已被官方编译器占用）。
 
 **风险与取舍**
 
-- 官方 d.ts 把 struct 标为 `any`（如 `createUser(...): any`、`get_age(user: any)`），比现在的 opaque interface 更宽；以官方为准。
-- `import type ... from "./moonbit.d.ts"` 带 `.d.ts` 扩展名，聚合时需改写并验证不同 TS 版本可解析。
-- js 与 wasm-gc 的导出面不同，声明基准要跟随当前 backend。
+- 官方 d.ts 把 struct 标为 `any`（如 `createUser(...): any`、`get_age(user: any)`），比原来的 opaque interface 更宽；以官方为准。
+- js 与 wasm-gc 的导出面不同，声明基准跟随当前 backend（`auto` 按客户端 wasm-gc 处理）。
 
 **验收**
 
-- [ ] js 后端的模块声明与 `_build/js/<profile>/build/<pkg>/<pkg>.d.ts` 一致（允许模块名包装）
-- [ ] js 路径不再使用正则解析源码签名
-- [ ] struct 参数/返回类型与官方 d.ts 一致
-- [ ] wasm-gc 声明由 mbti 驱动，示例 typecheck 通过
+- [x] js 后端的模块声明与 `_build/js/<profile>/build/<pkg>/<pkg>.d.ts` 一致（已验证 hello_mbt / markdown_lib）
+- [x] js 路径不再使用正则解析源码签名
+- [x] struct 参数/返回类型与官方 d.ts 一致（`any`）
+- [x] wasm-gc 声明由 mbti 驱动，示例 typecheck 通过
 
 ## P1 dev 包级失效，替代整页刷新
 

@@ -267,17 +267,23 @@ assert(
   dts.includes('declare module "itang/hello_lib/hello_mbt"'),
 )
 assert(
-  'A4 类型签名与 .mbti 一致（hello/createUser/get_name/get_age）',
-  /export function hello\(name: string\): string/.test(dts) &&
-    /export function createUser\(name: string, age: number\): User/.test(dts) &&
-    /export function get_name\(user: User\): string/.test(dts) &&
-    /export function get_age\(user: User\): number/.test(dts),
+  'A4 js 声明复用官方 .d.ts（MoonBit.* 签名）',
+  dts.includes('declare namespace MoonBit') &&
+    /export function hello\(name: MoonBit\.String\): MoonBit\.String;/.test(dts) &&
+    /export function get_name\(user: any\): MoonBit\.String;/.test(dts) &&
+    /export function get_age\(user: any\): MoonBit\.Int;/.test(dts),
 )
 
 console.log('\n== 2. vite build (MOONC_BACKEND=wasm-gc) ==')
 const wasmBuild = await runViteBuild('dist/wasm-gc', 'wasm-gc')
 if (wasmBuild.code !== 0) console.log(wasmBuild.output)
 assert('B0 build:wasm-gc 退出码为 0', wasmBuild.code === 0, `exit=${wasmBuild.code}`)
+const wasmDts = fs.existsSync(dtsFile) ? fs.readFileSync(dtsFile, 'utf8') : ''
+assert(
+  'B0b wasm-gc 声明由 mbti 生成（User 类型）',
+  /export function createUser\(name: string, age: number\): User/.test(wasmDts) &&
+    /export function get_age\(user: User\): number/.test(wasmDts),
+)
 
 const wasmFiles = walk(distWasm, (file) => file.endsWith('.wasm'))
 assert('B1 dist/wasm-gc 中恰好 2 个 .wasm', wasmFiles.length === 2, `${wasmFiles.length} 个`)

@@ -12,7 +12,7 @@ import { isInside, normalizePath } from './workspace.js'
 import { MoonCLI, type MoonBuildResult } from './moon-cli.js'
 import { BuildScheduler } from './scheduler.js'
 import { createLogger, formatDiagnostics, type MooncLogger } from './logger.js'
-import { analyzePackage, emitDts, writeDts } from './dts.js'
+import { analyzePackage, emitDts, writeDts, type DtsEntry } from './dts.js'
 import { MoonProject, splitSpecifier, type MoonModule } from './project.js'
 import {
   INTERNAL_PREFIX,
@@ -148,24 +148,58 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       : path.join(config.root, 'moonbit-env.d.ts')
   }
 
+  function typeBackend(): MooncBackend {
+    const first = project.modules[0]
+    return first ? resolveBackend('client', first, '') : 'js'
+  }
+
   function writeTypes(): void {
     if (options.types === false) return
-    let entries
+    const backend = typeBackend()
+    const entries: DtsEntry[] = []
+    let moonbitDeclarations: string | undefined
+    let skipped = 0
     try {
-      entries = project.allPackages().map((entry) => ({
-        moduleName: entry.module.name,
-        pkgPath: entry.pkgPath,
-        legacyPkgPath: entry.legacyPkgPath,
-        api: analyzePackage(entry.module.workspace.packageMeta(entry.pkgPath)),
-      }))
+      for (const entry of project.allPackages()) {
+        if (backend === 'js') {
+          const artifact = schedulers.get(entry.module.name)?.getArtifact(entry.pkgPath, 'js')
+          const dtsFile = artifact ? artifact.path.replace(/\.js$/, '.d.ts') : ''
+          const moonbitFile = dtsFile ? path.join(path.dirname(dtsFile), 'moonbit.d.ts') : ''
+          if (!dtsFile || !fs.existsSync(dtsFile) || !fs.existsSync(moonbitFile)) {
+            skipped += 1
+            continue
+          }
+          moonbitDeclarations ??= fs.readFileSync(moonbitFile, 'utf8')
+          entries.push({
+            kind: 'js',
+            moduleName: entry.module.name,
+            pkgPath: entry.pkgPath,
+            legacyPkgPath: entry.legacyPkgPath,
+            declarations: fs.readFileSync(dtsFile, 'utf8'),
+          })
+          continue
+        }
+        entries.push({
+          kind: 'wasm-gc',
+          moduleName: entry.module.name,
+          pkgPath: entry.pkgPath,
+          legacyPkgPath: entry.legacyPkgPath,
+          api: analyzePackage(entry.module.workspace.packageMeta(entry.pkgPath)),
+        })
+      }
     } catch (error) {
       log.warn(
         `生成类型声明失败：${error instanceof Error ? error.message : String(error)}`,
       )
       return
     }
+    if (entries.length === 0) {
+      log.debug(`暂不生成类型声明：${skipped} 个包尚无 js 产物`)
+      return
+    }
+    if (skipped > 0) log.debug(`类型声明跳过 ${skipped} 个尚未构建的包`)
     const outFile = typesOutFile()
-    if (writeDts(outFile, emitDts(entries))) {
+    if (writeDts(outFile, emitDts(entries, moonbitDeclarations))) {
       const shown = isInside(outFile, config.root)
         ? normalizePath(path.relative(config.root, outFile))
         : normalizePath(outFile)
@@ -425,7 +459,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         validateOnce(legacy.module, legacy.pkgPath, backend)
       }
 
-      writeTypes()
+      if (typeBackend() === 'wasm-gc') writeTypes()
       warnEmptyExports()
       checkTsconfigInclude()
 
@@ -451,6 +485,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
           if (failed.length > 0) {
             log.error(formatDiagnostics(failed.flatMap((result) => result.diagnostics), moduleBaseDirs()))
           }
+          writeTypes()
         })
         .catch((error: unknown) => {
           log.error(error instanceof Error ? error.message : String(error))
@@ -475,6 +510,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
             .join(', ')}；请确认包为 pkgtype(kind: "foreign_library") 且导出函数带 #export_name`,
         )
       }
+      writeTypes()
     },
 
     async resolveId(id, _importer, resolveOptions) {
@@ -545,6 +581,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       if (!result.ok) {
         throw mooncError(formatDiagnostics(result.diagnostics, moduleBaseDirs()))
       }
+      writeTypes()
       const backend = resolveBackend(envName, module, pkgPath)
       const scheduler = schedulerFor(module)
       const artifact = scheduler.getArtifact(pkgPath, backend)
