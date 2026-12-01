@@ -68,14 +68,20 @@ npm run build:wasm-gc  # 示例构建 wasm-gc
 # npm run build:wasm   # 线性内存后端，P2 暂未实现
 npm run typecheck      # 插件类型检查
 npm run typecheck:example
+npm run test:example   # 等价 moon test --target wasm-gc
 npm run verify         # 示例项目自动化验收
 ```
 
 MoonBit 模块根就是 `examples/vite-react-moonbit`（模块名 `itang/hello_lib`，`source = "src"`），包位于 `src/hello_mbt`；`moonbit-env.d.ts` 生成到 `src/`，由 tsconfig 的 `include: ["src"]` 自动纳入。
 
+## CLI 与热更新
+
+- `moonc-vite test [--root <dir>] [args...]`：在最近的 `moon.mod` 目录执行 `moon test`，参数原样转发；仓库内可用 `npm run test:example`。
+- dev 下修改 `.mbt` 会按包失效虚拟模块并返回 Vite HMR 更新；没有 HMR 边界时由 Vite 自动回退整页刷新。Vite root 外的本地依赖模块仍走重建 + 整页刷新。
+
 ## Backend 切换
 
-插件支持 `js` / `wasm-gc`（线性 `wasm` 为 P2，暂未实现），默认 `js`。一次构建只产出一种后端，输出到 `dist/<backend>`：
+插件支持 `js` / `wasm-gc`（线性 `wasm` 暂未实现），默认 `js`。一次构建只产出一种后端，输出到 `dist/<backend>`：
 
 | backend | 产物 | 适用场景 |
 | --- | --- | --- |

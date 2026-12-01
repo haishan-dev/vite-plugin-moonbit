@@ -22,6 +22,9 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "moonc-vite": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -45,6 +48,7 @@
     "build:wasm-gc": "node examples/vite-react-moonbit/scripts/vite.mjs build --moonbit.target wasm-gc",
     "build:js": "node examples/vite-react-moonbit/scripts/vite.mjs build --moonbit.target js",
     "typecheck:example": "npm run typecheck -w vite-react-moonbit",
+    "test:example": "npm run test -w vite-react-moonbit",
     "verify": "npm run verify -w vite-react-moonbit"
   },
   "peerDependencies": {

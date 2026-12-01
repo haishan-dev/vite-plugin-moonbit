@@ -10,6 +10,7 @@
     "build:wasm-gc": "node scripts/vite.mjs build --moonbit.target wasm-gc",
     "preview": "node scripts/vite.mjs preview",
     "typecheck": "tsc --noEmit",
+    "test": "moonc-vite test --target wasm-gc",
     "verify": "node scripts/verify.mjs"
   },
   "dependencies": {

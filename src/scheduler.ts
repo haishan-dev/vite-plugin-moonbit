@@ -17,6 +17,8 @@ export interface BuildEventInfo {
   packages: string[]
   /** 产物内容 hash 是否变化（首次构建为 true） */
   changed: boolean
+  /** 本次构建中内容真正变化的包 */
+  changedPackages: { pkgPath: string; backend: MooncBackend }[]
   durationMs: number
 }
 
@@ -189,15 +191,20 @@ export class BuildScheduler {
     }
 
     let changed = false
+    const changedPackages: { pkgPath: string; backend: MooncBackend }[] = []
+    const recovered = this.wasFailed
     if (result.ok) {
-      if (this.wasFailed) changed = true
+      if (recovered) changed = true
       this.wasFailed = false
       for (const artifact of result.artifacts) {
         if (!artifact.pkgPath || !artifact.path) continue
         const hash = hashFile(artifact.path)
         const hashKey = `${backend}|${artifact.pkgPath}`
         const previous = this.hashes.get(hashKey)
-        if (previous !== hash) changed = true
+        if (previous !== hash) {
+          changed = true
+          changedPackages.push({ pkgPath: artifact.pkgPath, backend })
+        }
         this.hashes.set(hashKey, hash)
         this.artifacts.set(hashKey, {
           pkgPath: artifact.pkgPath,
@@ -206,6 +213,12 @@ export class BuildScheduler {
           path: artifact.path,
           hash,
         })
+      }
+      // 失败后恢复：内容可能没变，但仍需通知前端清除错误遮罩
+      if (recovered) {
+        for (const artifact of result.artifacts) {
+          if (artifact.pkgPath) changedPackages.push({ pkgPath: artifact.pkgPath, backend })
+        }
       }
       this.results.set(key, result)
       this.errorCount = 0
@@ -228,6 +241,7 @@ export class BuildScheduler {
       profile,
       packages,
       changed,
+      changedPackages,
       durationMs: result.durationMs,
     }
     if (result.ok) this.onBuild?.(result, info)

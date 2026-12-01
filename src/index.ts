@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite'
+import type { EnvironmentModuleNode, Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import {
   mooncError,
   normalizeOptions,
@@ -55,6 +55,10 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
   const emitCaches = new Map<string, Map<string, string>>()
   /** 已校验过的包，避免重复 warn */
   const validated = new Set<string>()
+  /** 正在进行 hotUpdate 的模块：此时由 hotUpdate 返回受影响的模块，跳过整页刷新 */
+  const hotUpdateModules = new Set<string>()
+  /** 最近一次构建中内容变化的包（按模块名） */
+  const lastChangedPackages = new Map<string, string[]>()
 
   const profileFor = (): MooncProfile =>
     config.command === 'build' ? options.profile.build : options.profile.dev
@@ -64,7 +68,15 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     if (scheduler) return scheduler
     scheduler = new BuildScheduler({ cli, ws: module.workspace, options, log })
     scheduler.onBuild = (_result, info) => {
-      if (config.command === 'serve' && devServer && info.changed) {
+      lastChangedPackages.set(module.name, [
+        ...new Set(info.changedPackages.map((pkg) => pkg.pkgPath)),
+      ])
+      if (
+        config.command === 'serve' &&
+        devServer &&
+        info.changed &&
+        !hotUpdateModules.has(module.name)
+      ) {
         log.info(
           `MoonBit 重编译完成（${info.backend}/${info.profile}，${info.durationMs}ms），刷新页面`,
         )
@@ -235,6 +247,29 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     devServer.environments.client?.hot?.send?.({ type: 'full-reload' })
   }
 
+  /** 只失效指定包相关的虚拟模块，返回节点供 Vite 做 HMR 传播。 */
+  function invalidatePackageModules(
+    pkgPaths: string[],
+    environment: { moduleGraph: unknown },
+  ): EnvironmentModuleNode[] {
+    const graph = environment.moduleGraph as {
+      idToModuleMap?: Map<string, { id?: string | null }>
+      invalidateModule?: (mod: unknown) => void
+    }
+    if (!graph?.idToModuleMap || !graph.invalidateModule) return []
+    const wanted = new Set(pkgPaths)
+    const updated: EnvironmentModuleNode[] = []
+    for (const mod of graph.idToModuleMap.values()) {
+      const id = typeof mod.id === 'string' ? mod.id : ''
+      const parsed = id ? parseInternalId(id) : null
+      if (!parsed) continue
+      if (parsed.kind !== 'env' && (!parsed.pkgPath || !wanted.has(parsed.pkgPath))) continue
+      graph.invalidateModule(mod)
+      updated.push(mod as EnvironmentModuleNode)
+    }
+    return updated
+  }
+
   function sendErrorOverlay(result: MoonBuildResult): void {
     const message = formatDiagnostics(result.diagnostics, moduleBaseDirs())
     const err = { message, stack: '', plugin: NAME }
@@ -391,6 +426,8 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
   function attachWatcher(server: ViteDevServer): void {
     for (const module of project.modules) server.watcher.add(module.root)
     const onChange = (file: string) => {
+      // Vite root 内的变更由 hotUpdate 处理；这里只兜底 root 外的本地依赖模块
+      if (isInside(file, config.root)) return
       const module = project.findModuleForFile(file)
       if (!module || !module.workspace.isWatchedFile(file)) return
       log.debug(`检测到 MoonBit 变更：${normalizePath(file)}`)
@@ -628,8 +665,27 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       return null
     },
 
-    hotUpdate(context) {
-      if (project.isMoonSource(context.file)) return []
+    async hotUpdate(context) {
+      if (!project.isMoonSource(context.file)) return
+      const module = project.findModuleForFile(context.file)
+      if (!module || !module.workspace.isWatchedFile(context.file)) return []
+      hotUpdateModules.add(module.name)
+      try {
+        await schedulerFor(module).rebuildAll()
+      } catch (error) {
+        log.error(
+          `MoonBit 重编译失败：${error instanceof Error ? error.message : String(error)}`,
+        )
+        return []
+      } finally {
+        hotUpdateModules.delete(module.name)
+      }
+      const changed = lastChangedPackages.get(module.name) ?? []
+      if (changed.length === 0) return []
+      const updated = invalidatePackageModules(changed, this.environment)
+      if (updated.length === 0) return []
+      log.info(`MoonBit 热更新：${changed.join(', ')}`)
+      return updated
     },
 
     generateBundle(_outputOptions, bundle) {

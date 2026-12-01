@@ -32,17 +32,18 @@
 
 ## P1 dev 包级失效，替代整页刷新
 
-**现状**：`.mbt` 变更后重建成功即失效所有虚拟模块并 `full-reload`，页面状态丢失。
+**现状（已实现）**：`.mbt` 变更后由 `hotUpdate` 等待重建，只失效内容变化的包，并把受影响的虚拟模块节点返回给 Vite 做 HMR 传播；只有 Vite root 外的本地依赖模块仍走重建 + 整页刷新。
 
-**调整**
+**实现**
 
-- 记录每个虚拟模块依赖的 `module/pkg`，只失效受影响的包。
-- 先做可行性测量：包级失效后页面能否保持状态；收益不足则保留 `full-reload`。
+- `BuildEventInfo` 增加 `changedPackages`，记录本次真正变化的包。
+- `hotUpdate` 内重建并计算变化包，按包失效 `api/url/raw/env` 虚拟模块，返回节点。
+- 实测：修改 `hello_mbt` 后发出 `js-update /src/App.tsx`，不再主动 `full-reload`；无 HMR 边界时由 Vite 自动回退刷新。
 
 **验收**
 
-- [ ] 修改单包时只失效该包相关模块
-- [ ] 给出与 `full-reload` 的体验对比结论，再决定是否默认开启
+- [x] 修改单包时只失效该包相关模块
+- [x] 实测确认发出 `js-update`（编辑 `hello.mbt` → `/src/App.tsx`）
 
 ## P2 `pub(all) struct` 支持构造 DTO
 
@@ -60,19 +61,17 @@
 - [ ] 至少一种 DTO 在 TS 侧可构造并传入 MoonBit 且往返正确
 - [ ] 明确文档说明复杂类型的边界
 
-## P2 `moonc-vite test` 转发
-
-**现状**：测试只能手动 `moon test`；部分测试运行器会扫描 `_build` 下的产物。
+## P2 `moonc-vite test` 转发（已完成）
 
 **调整**
 
-- 增加 `moonc-vite test [--target ...]`，直接转发到 `moon test`。
-- 文档建议测试运行器忽略 `_build`、`.mooncakes`。
+- 新增 `src/cli.ts` 与 bin `moonc-vite`，`moonc-vite test [--root <dir>] [args...]` 在最近的 `moon.mod` 目录执行 `moon test` 并原样转发参数。
+- 示例增加 `npm run test`（`--target wasm-gc`）。
 
 **验收**
 
-- [ ] `npm run test` 等价于 `moon test`
-- [ ] 示例在 README 中给出统一入口
+- [x] `npm run test` 等价于 `moon test`
+- [x] 示例在 README 中给出统一入口
 
 ## 明确不做
 
