@@ -5,7 +5,6 @@ import type { MooncBackend, NormalizedOptions } from './options.js'
 import { mooncError } from './options.js'
 import { isJsIdentifier, type PackageApi } from './dts.js'
 
-export const PUBLIC_API_PREFIX = 'virtual:moonbit/'
 export const PUBLIC_ARTIFACT_PREFIX = 'virtual:moonbit-artifact/'
 export const INTERNAL_PREFIX = '\0moonc:'
 

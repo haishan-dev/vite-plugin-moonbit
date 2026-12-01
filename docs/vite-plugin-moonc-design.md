@@ -6,6 +6,8 @@
 > 实测环境：Windows 11 / PowerShell 5.1 / `moon 0.1.20261126 (ccd306a 2026-11-26)` / `node v26.13.0` / `npm 12.2.3`
 >
 > 命名更新：npm 包已定为 **`@haishan-dev/vite-plugin-moonbit`**，仓库为 `git@github.com:haishan-dev/vite-plugin-moonbit.git`。本文中保留的 `vite-plugin-moonc` 为早期设计名，日志前缀已改为 `[vite-plugin-moonbit]`。
+>
+> 实现差异（以 README 为准）：`options.packages` 与 `virtual:moonbit/<pkg>` 旧 API 已移除；包通过包名裸 import（`<module>/<pkg>`）按需构建，模块来源为 `package.json` 的本地 `moonbit.dependencies`，未声明时自动查找 `moon.mod`。
 
 ---
 

@@ -16,7 +16,6 @@ import { analyzePackage, emitDts, writeDts, type DtsEntry } from './dts.js'
 import { MoonProject, splitSpecifier, type MoonModule } from './project.js'
 import {
   INTERNAL_PREFIX,
-  PUBLIC_API_PREFIX,
   internalApiId,
   internalEnvId,
   internalRawId,
@@ -32,7 +31,6 @@ import {
 export type {
   MooncBackend,
   MooncOptions,
-  MooncPackageSpec,
   MooncProfile,
   MooncWasmOptions,
 } from './options.js'
@@ -92,14 +90,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     return scheduler
   }
 
-  function legacySpecBackend(module: MoonModule, pkgPath: string): MooncBackend | undefined {
-    if (!project.primary || module.name !== project.primary.name) return undefined
-    return options.packages.find((pkg) => pkg.path === pkgPath)?.backend
-  }
-
-  function resolveBackend(envName: string, module: MoonModule, pkgPath: string): MooncBackend {
-    const fromSpec = legacySpecBackend(module, pkgPath)
-    if (fromSpec) return fromSpec
+  function resolveBackend(envName: string): MooncBackend {
     if (options.backend === 'auto') return envName === 'ssr' ? 'js' : 'wasm-gc'
     if (envName === 'ssr') {
       if (options.ssr === 'error' && options.backend === 'wasm-gc') {
@@ -128,29 +119,9 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     module: MoonModule,
     pkgPath: string,
   ): Promise<MoonBuildResult> {
-    const backend = resolveBackend(envName, module, pkgPath)
+    const backend = resolveBackend(envName)
     validateOnce(module, pkgPath, backend)
     return schedulerFor(module).ensure(backend, profileFor(), [pkgPath])
-  }
-
-  /** 构建旧 API 声明的包；新用法（裸 import）在 load 时按需构建。 */
-  async function ensureLegacyPackages(envName: string): Promise<MoonBuildResult[]> {
-    const groups = new Map<string, { module: MoonModule; backend: MooncBackend; packages: string[] }>()
-    for (const legacy of project.legacyPackages) {
-      const backend = resolveBackend(envName, legacy.module, legacy.pkgPath)
-      validateOnce(legacy.module, legacy.pkgPath, backend)
-      const key = `${legacy.module.name}|${backend}`
-      const group = groups.get(key)
-      if (group) group.packages.push(legacy.pkgPath)
-      else groups.set(key, { module: legacy.module, backend, packages: [legacy.pkgPath] })
-    }
-    const results: MoonBuildResult[] = []
-    for (const group of groups.values()) {
-      results.push(
-        await schedulerFor(group.module).ensure(group.backend, profileFor(), group.packages),
-      )
-    }
-    return results
   }
 
   function typesOutFile(): string {
@@ -161,8 +132,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
   }
 
   function typeBackend(): MooncBackend {
-    const first = project.modules[0]
-    return first ? resolveBackend('client', first, '') : 'js'
+    return resolveBackend('client')
   }
 
   function writeTypes(): void {
@@ -186,7 +156,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
             kind: 'js',
             moduleName: entry.module.name,
             pkgPath: entry.pkgPath,
-            legacyPkgPath: entry.legacyPkgPath,
             declarations: fs.readFileSync(dtsFile, 'utf8'),
           })
           continue
@@ -195,7 +164,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
           kind: 'wasm-gc',
           moduleName: entry.module.name,
           pkgPath: entry.pkgPath,
-          legacyPkgPath: entry.legacyPkgPath,
           api: analyzePackage(entry.module.workspace.packageMeta(entry.pkgPath)),
         })
       }
@@ -491,11 +459,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         debug: (message) => log.debug(message),
       })
 
-      for (const legacy of project.legacyPackages) {
-        const backend = resolveBackend('client', legacy.module, legacy.pkgPath)
-        validateOnce(legacy.module, legacy.pkgPath, backend)
-      }
-
       if (typeBackend() === 'wasm-gc') writeTypes()
       warnEmptyExports()
       checkTsconfigInclude()
@@ -514,40 +477,6 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       devServer = server
       server.middlewares.use('/__moonc', createMiddleware())
       if (options.watch !== false) attachWatcher(server)
-
-      // 首次构建不阻塞 server 启动；buildStart 会 await 同一个 in-flight Promise
-      void ensureLegacyPackages('client')
-        .then((results) => {
-          const failed = results.filter((result) => !result.ok)
-          if (failed.length > 0) {
-            log.error(formatDiagnostics(failed.flatMap((result) => result.diagnostics), moduleBaseDirs()))
-          }
-          writeTypes()
-        })
-        .catch((error: unknown) => {
-          log.error(error instanceof Error ? error.message : String(error))
-        })
-    },
-
-    async buildStart() {
-      const envName = envNameOf(this.environment)
-      const results = await ensureLegacyPackages(envName)
-      const failed = results.filter((result) => !result.ok)
-      if (failed.length > 0) {
-        this.error(formatDiagnostics(failed.flatMap((result) => result.diagnostics), moduleBaseDirs()))
-      }
-      const missing = project.legacyPackages.filter((legacy) => {
-        const backend = resolveBackend(envName, legacy.module, legacy.pkgPath)
-        return !schedulers.get(legacy.module.name)?.getArtifact(legacy.pkgPath, backend)
-      })
-      if (missing.length > 0) {
-        this.error(
-          `moon build 成功但没有产物：${missing
-            .map((legacy) => `${legacy.module.name}/${legacy.pkgPath}`)
-            .join(', ')}；请确认包为 pkgtype(kind: "foreign_library") 且导出函数带 #export_name`,
-        )
-      }
-      writeTypes()
     },
 
     async resolveId(id, _importer, resolveOptions) {
@@ -555,7 +484,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const envName = envNameOf(this.environment) || (resolveOptions?.ssr ? 'ssr' : 'client')
 
       if (id.startsWith('virtual:')) {
-        const { bare, query } = splitSpecifier(id)
+        const bare = splitSpecifier(id).bare
         if (bare === 'virtual:moonbit/env') return internalEnvId()
 
         const artifact = parseArtifactPublicId(bare)
@@ -566,7 +495,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
           if (!result.ok) {
             throw mooncError(formatDiagnostics(result.diagnostics, moduleBaseDirs()))
           }
-          const backend = resolveBackend(envName, module, artifact.pkgPath)
+          const backend = resolveBackend(envName)
           const record = schedulerFor(module).getArtifact(artifact.pkgPath, backend)
           if (!record) {
             throw mooncError(
@@ -575,11 +504,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
           }
           return normalizePath(record.path)
         }
-
-        if (!bare.startsWith(PUBLIC_API_PREFIX)) return null
-        const rest = bare.slice(PUBLIC_API_PREFIX.length)
-        const resolved = project.resolveVirtual(rest)
-        return packageInternalId(resolved.module, resolved.pkgPath, query)
+        return null
       }
 
       const resolved = project.resolveImport(id)
@@ -598,12 +523,12 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         for (const entry of project.allPackages()) {
           const specifier = `${entry.module.name}/${entry.pkgPath}`
           packages.push(specifier)
-          const backend = resolveBackend(envName, entry.module, entry.pkgPath)
+          const backend = resolveBackend(envName)
           hashes[specifier] =
             schedulers.get(entry.module.name)?.getHash(entry.pkgPath, backend) ?? ''
         }
         return renderEnvModule({
-          backend: resolveBackend(envName, project.modules[0], ''),
+          backend: resolveBackend(envName),
           profile: profileFor(),
           packages,
           hashes,
@@ -619,7 +544,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         throw mooncError(formatDiagnostics(result.diagnostics, moduleBaseDirs()))
       }
       writeTypes()
-      const backend = resolveBackend(envName, module, pkgPath)
+      const backend = resolveBackend(envName)
       const scheduler = schedulerFor(module)
       const artifact = scheduler.getArtifact(pkgPath, backend)
       if (!artifact) {
@@ -691,7 +616,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     generateBundle(_outputOptions, bundle) {
       const envName = envNameOf(this.environment)
       const packages = project.allPackages().map((entry) => {
-        const backend = resolveBackend(envName, entry.module, entry.pkgPath)
+        const backend = resolveBackend(envName)
         const scheduler = schedulers.get(entry.module.name)
         const artifact = scheduler?.getArtifact(entry.pkgPath, backend)
         return {
@@ -704,7 +629,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const manifest = {
         name: NAME,
         generatedAt: new Date().toISOString(),
-        backend: resolveBackend(envName, project.modules[0], ''),
+        backend: resolveBackend(envName),
         profile: profileFor(),
         packages,
       }

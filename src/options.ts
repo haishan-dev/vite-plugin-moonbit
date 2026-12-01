@@ -6,13 +6,6 @@ export type MooncBackend = 'js' | 'wasm' | 'wasm-gc'
 
 export type MooncProfile = 'debug' | 'release'
 
-export interface MooncPackageSpec {
-  /** 相对源码根（moon.mod 的 source，默认 "."）的包路径，如 "hello_mbt" */
-  path: string
-  /** 覆盖包级后端 */
-  backend?: MooncBackend
-}
-
 export interface MooncWasmOptions {
   /** 生成模块的加载方式：tla=顶层 await 直接导出；manual=导出 init() */
   loadMode?: 'tla' | 'manual'
@@ -23,15 +16,8 @@ export interface MooncWasmOptions {
 }
 
 export interface MooncOptions {
-  /** moon 模块根（含 moon.mod）。默认从 Vite root 向上查找；声明了 package.json moonbit 依赖时可省略 */
+  /** moon 模块根（含 moon.mod）。默认从 Vite root 向上查找 */
   projectRoot?: string
-
-  /**
-   * 显式参与构建的 MoonBit 包（相对 moon 模块根的包路径）。
-   * 新用法可省略：直接在 ts/tsx/js 中 import "<module>/<pkg>"，
-   * 并在 package.json 的 moonbit.dependencies 中声明模块依赖。
-   */
-  packages?: (string | MooncPackageSpec)[]
 
   /** 全局默认后端，默认 'js'；'auto' = 客户端 wasm-gc、SSR/Node 用 js */
   backend?: MooncBackend | 'auto'
@@ -64,14 +50,8 @@ export interface MooncOptions {
   logLevel?: 'silent' | 'info' | 'debug'
 }
 
-export interface NormalizedPackageSpec {
-  path: string
-  backend?: MooncBackend
-}
-
 export interface NormalizedOptions {
   projectRoot?: string
-  packages: NormalizedPackageSpec[]
   backend: MooncBackend | 'auto'
   profile: { dev: MooncProfile; build: MooncProfile }
   moonBin: string
@@ -93,11 +73,6 @@ export function mooncError(message: string): Error {
   return new Error(`${PREFIX} ${message}`)
 }
 
-/** 包路径规范化：统一正斜杠、去掉 ./ 与尾部斜杠；不做大小写宽容。 */
-export function normalizePackagePath(pkgPath: string): string {
-  return pkgPath.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '')
-}
-
 function assertBackend(backend: string, where: string): asserts backend is MooncBackend {
   if (backend !== 'js' && backend !== 'wasm' && backend !== 'wasm-gc') {
     throw mooncError(`${where} 的 backend "${backend}" 无效，可选 'js' | 'wasm' | 'wasm-gc'`)
@@ -116,28 +91,6 @@ function assertImplementedBackend(backend: MooncBackend, where: string): void {
 /** 同步校验与默认值填充；尽早失败，错误信息必须可操作。 */
 export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptions {
   if (!raw) throw mooncError('缺少插件配置')
-  const rawPackages = raw.packages ?? []
-  if (!Array.isArray(rawPackages)) {
-    throw mooncError('options.packages 必须是数组')
-  }
-
-  const seen = new Set<string>()
-  const packages: NormalizedPackageSpec[] = rawPackages.map((item) => {
-    const spec: NormalizedPackageSpec = typeof item === 'string' ? { path: item } : { ...item }
-    if (!spec.path || typeof spec.path !== 'string') {
-      throw mooncError('options.packages 中存在空包路径')
-    }
-    spec.path = normalizePackagePath(spec.path)
-    if (!spec.path) throw mooncError('options.packages 中存在空包路径')
-    if (seen.has(spec.path)) throw mooncError(`options.packages 中包 "${spec.path}" 重复声明`)
-    seen.add(spec.path)
-    if (spec.backend !== undefined) {
-      assertBackend(spec.backend, `包 "${spec.path}"`)
-      assertImplementedBackend(spec.backend, `包 "${spec.path}"`)
-    }
-    return spec
-  })
-
   const backend = raw.backend ?? 'js'
   if (backend !== 'auto') {
     assertBackend(backend, 'options.backend')
@@ -174,7 +127,6 @@ export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptio
 
   return {
     projectRoot: raw.projectRoot ? raw.projectRoot : undefined,
-    packages,
     backend,
     profile,
     moonBin: raw.moonBin ?? 'moon',
@@ -191,11 +143,4 @@ export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptio
     timeout: raw.timeout ?? 120_000,
     logLevel: raw.logLevel ?? 'info',
   }
-}
-
-export function findPackageSpec(
-  options: NormalizedOptions,
-  pkgPath: string,
-): NormalizedPackageSpec | undefined {
-  return options.packages.find((p) => p.path === pkgPath)
 }

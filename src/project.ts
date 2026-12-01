@@ -25,8 +25,6 @@ export interface ResolvedMoonPackage {
 export interface TypePackage {
   module: MoonModule
   pkgPath: string
-  /** 旧 API 下的包路径（仅主模块 legacy packages 有值） */
-  legacyPkgPath?: string
 }
 
 export interface MoonProjectInit {
@@ -78,9 +76,6 @@ export class MoonProject {
   readonly viteRoot: string
   readonly options: NormalizedOptions
   readonly modules: MoonModule[] = []
-  /** 旧 API（options.packages）所属的模块 */
-  readonly primary?: MoonModule
-  readonly legacyPackages: { module: MoonModule; pkgPath: string }[] = []
   private readonly byName = new Map<string, MoonModule>()
 
   constructor(init: MoonProjectInit) {
@@ -105,16 +100,15 @@ export class MoonProject {
       this.register(name, depRoot, `package.json moonbit.dependencies["${name}"] = "${spec}"`)
     }
 
-    if (this.options.packages.length > 0) {
-      const primary = this.registerPrimary()
-      for (const spec of this.options.packages) {
-        this.legacyPackages.push({ module: primary, pkgPath: spec.path })
-      }
-    }
-
     if (this.modules.length === 0) {
-      throw mooncError(
-        '未找到 MoonBit 模块：请在 package.json 声明 moonbit.dependencies（如 "itang/vite-moonc": "local:../moonbit"），或设置 options.projectRoot + options.packages',
+      const start = this.options.projectRoot
+        ? path.resolve(this.viteRoot, this.options.projectRoot)
+        : this.viteRoot
+      const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: findMoonRoot(start) })
+      this.register(
+        workspace.moduleName,
+        workspace.moonRoot,
+        this.options.projectRoot ? 'options.projectRoot' : '自动查找 moon.mod',
       )
     }
   }
@@ -146,46 +140,21 @@ export class MoonProject {
     return null
   }
 
-  /** 兼容旧写法 `virtual:moonbit/<pkg>` 与 `virtual:moonbit/<module>/<pkg>`。 */
-  resolveVirtual(rest: string): ResolvedMoonPackage {
-    const byImport = this.resolveImportIfKnown(rest)
-    if (byImport) return byImport
-    if (!this.primary) {
-      throw mooncError(
-        `无法解析 "${rest}"：未能匹配任何模块。请在 import 中使用 "<module>/<pkg>" 形式`,
-      )
-    }
-    const pkgPath = rest.replace(/\/+$/, '')
-    this.assertPackage(this.primary, pkgPath)
-    return { module: this.primary, pkgPath, specifier: `${this.primary.name}/${pkgPath}` }
-  }
-
-  private resolveImportIfKnown(id: string): ResolvedMoonPackage | null {
-    try {
-      return this.resolveImport(id)
-    } catch {
-      return null
-    }
-  }
-
   /** 运行期 import 过的包（用于 env 模块与状态展示）。 */
   allPackages(): TypePackage[] {
     const result: TypePackage[] = []
     const seen = new Set<string>()
-    const add = (module: MoonModule, pkgPath: string, legacyPkgPath?: string) => {
+    const add = (module: MoonModule, pkgPath: string) => {
       const key = `${module.name}/${pkgPath}`
       if (seen.has(key)) return
       seen.add(key)
-      result.push({ module, pkgPath, legacyPkgPath })
+      result.push({ module, pkgPath })
     }
     for (const module of this.modules) {
       for (const meta of module.workspace.listPackages()) {
         if (meta.kind !== 'foreign_library') continue
         add(module, meta.path)
       }
-    }
-    for (const legacy of this.legacyPackages) {
-      add(legacy.module, legacy.pkgPath, legacy.pkgPath)
     }
     return result
   }
@@ -207,21 +176,6 @@ export class MoonProject {
 
   moduleRoots(): string[] {
     return this.modules.map((module) => module.root)
-  }
-
-  private registerPrimary(): MoonModule {
-    const start = this.options.projectRoot
-      ? path.resolve(this.viteRoot, this.options.projectRoot)
-      : this.viteRoot
-    const root = findMoonRoot(start)
-    const existing = this.modules.find((module) => path.resolve(module.root) === path.resolve(root))
-    if (existing) return existing
-    const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: root })
-    return this.register(
-      workspace.moduleName,
-      root,
-      this.options.projectRoot ? 'options.projectRoot' : '自动查找 moon.mod',
-    )
   }
 
   private register(name: string, root: string, source: string): MoonModule {
