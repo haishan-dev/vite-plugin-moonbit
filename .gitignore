@@ -13,3 +13,5 @@ moonbit-env.d.ts
 .trae/
 .screenshots/
 
+.idea/
+.openidea/
