@@ -421,11 +421,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
 
     config(userConfig) {
       const root = userConfig.root ? path.resolve(userConfig.root) : process.cwd()
-      try {
-        getProject(root)
-      } catch (error) {
-        throw error
-      }
+      getProject(root)
       moonRootForConfigAllow = project.moduleRoots()[0]
       const allow = userConfig.server?.fs?.allow ?? []
       const extra = [...project.moduleRoots()]
