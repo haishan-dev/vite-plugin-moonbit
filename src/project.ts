@@ -48,13 +48,13 @@ function readMoonbitDependencies(root: string): Map<string, string> {
     pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch (error) {
     throw mooncError(
-      `无法解析 ${normalizePath(file)}：${error instanceof Error ? error.message : String(error)}`,
+      `Failed to parse ${normalizePath(file)}: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   const deps = (pkg as { moonbit?: { dependencies?: unknown } })?.moonbit?.dependencies
   if (deps === undefined) return new Map()
   if (!deps || typeof deps !== 'object' || Array.isArray(deps)) {
-    throw mooncError('package.json 的 moonbit.dependencies 必须是 { "<module>": "<spec>" } 对象')
+    throw mooncError('package.json "moonbit.dependencies" must be an object of the form { "<module>": "<spec>" }')
   }
   return new Map(Object.entries(deps as Record<string, string>))
 }
@@ -84,18 +84,18 @@ export class MoonProject {
 
     for (const [name, spec] of readMoonbitDependencies(this.viteRoot)) {
       if (typeof spec !== 'string') {
-        throw mooncError(`package.json 的 moonbit.dependencies["${name}"] 必须是字符串`)
+        throw mooncError(`package.json moonbit.dependencies["${name}"] must be a string`)
       }
       const local = resolveLocalSpec(spec)
       if (local === null) {
         throw mooncError(
-          `moonbit.dependencies["${name}"] = "${spec}" 仅支持本地路径（local:<path> / file:<path> / 相对路径）。` +
-            'mooncakes 依赖请在 moon.mod 中声明，并用 foreign_library 包装包暴露给 JS',
+          `moonbit.dependencies["${name}"] = "${spec}" only supports local paths (local:<path> / file:<path> / relative path). ` +
+            'Declare mooncakes dependencies in moon.mod and expose them to JS through a foreign_library wrapper package',
         )
       }
       const depRoot = path.isAbsolute(local) ? local : path.resolve(this.viteRoot, local)
       if (!fs.existsSync(depRoot)) {
-        throw mooncError(`moonbit.dependencies["${name}"] 指向的路径不存在：${normalizePath(depRoot)}`)
+        throw mooncError(`moonbit.dependencies["${name}"] points to a path that does not exist: ${normalizePath(depRoot)}`)
       }
       this.register(name, depRoot, `package.json moonbit.dependencies["${name}"] = "${spec}"`)
     }
@@ -108,7 +108,7 @@ export class MoonProject {
       this.register(
         workspace.moduleName,
         workspace.moonRoot,
-        this.options.projectRoot ? 'options.projectRoot' : '自动查找 moon.mod',
+        this.options.projectRoot ? 'options.projectRoot' : 'automatic moon.mod discovery',
       )
     }
   }
@@ -124,14 +124,14 @@ export class MoonProject {
     for (const module of modules) {
       if (bare === module.name) {
         throw mooncError(
-          `请导入模块 "${module.name}" 下的具体包，例如 "${module.name}/<pkg>"`,
+          `Import a concrete package under module "${module.name}", e.g. "${module.name}/<pkg>"`,
         )
       }
       if (!bare.startsWith(`${module.name}/`)) continue
       const pkgPath = bare.slice(module.name.length + 1).replace(/\/+$/, '')
       if (!pkgPath) {
         throw mooncError(
-          `请导入模块 "${module.name}" 下的具体包，例如 "${module.name}/<pkg>"`,
+          `Import a concrete package under module "${module.name}", e.g. "${module.name}/<pkg>"`,
         )
       }
       this.assertPackage(module, pkgPath)
@@ -183,7 +183,7 @@ export class MoonProject {
     if (existing) {
       if (path.resolve(existing.root) !== path.resolve(root)) {
         throw mooncError(
-          `MoonBit 模块 "${name}" 被声明到两个不同目录：${normalizePath(existing.root)} 与 ${normalizePath(root)}`,
+          `MoonBit module "${name}" is declared in two different directories: ${normalizePath(existing.root)} and ${normalizePath(root)}`,
         )
       }
       return existing
@@ -191,7 +191,7 @@ export class MoonProject {
     const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: root })
     if (workspace.moduleName !== name) {
       throw mooncError(
-        `${source} 中声明为 "${name}"，但对应 moon.mod 的 name 是 "${workspace.moduleName}"；两者必须一致`,
+        `${source} declares the name "${name}", but the matching moon.mod has name "${workspace.moduleName}"; they must be identical`,
       )
     }
     const module: MoonModule = {
@@ -210,7 +210,7 @@ export class MoonProject {
       module.workspace.packageMeta(pkgPath)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw mooncError(`模块 "${module.name}" 中找不到包 "${pkgPath}"：${message}`)
+      throw mooncError(`Package "${pkgPath}" not found in module "${module.name}": ${message}`)
     }
   }
 }

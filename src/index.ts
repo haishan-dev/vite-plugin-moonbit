@@ -11,7 +11,7 @@ import {
 import { isInside, normalizePath } from './workspace.js'
 import { MoonCLI, type MoonBuildResult } from './moon-cli.js'
 import { BuildScheduler } from './scheduler.js'
-import { createLogger, formatDiagnostics, type MooncLogger } from './logger.js'
+import { createLogger, formatBuildFailure, type MooncLogger } from './logger.js'
 import { analyzePackage, emitDts, writeDts, type DtsEntry } from './dts.js'
 import { MoonProject, splitSpecifier, type MoonModule } from './project.js'
 import {
@@ -73,14 +73,14 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         !hotUpdateModules.has(module.name)
       ) {
         log.info(
-          `MoonBit 重编译完成（${info.backend}/${info.profile}，${info.durationMs}ms），刷新页面`,
+          `MoonBit rebuild finished (${info.backend}/${info.profile}, ${info.durationMs}ms), reloading page`,
         )
         invalidateMoonModules()
       }
       writeTypes()
     }
     scheduler.onError = (result) => {
-      log.error(formatDiagnostics(result.diagnostics, [module.root, config.root]))
+      log.error(formatBuildFailure(result, [module.root, config.root]))
       if (devServer) sendErrorOverlay(result)
     }
     schedulers.set(module.name, scheduler)
@@ -92,7 +92,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     if (envName === 'ssr') {
       if (options.ssr === 'error' && options.backend === 'wasm-gc') {
         throw mooncError(
-          'SSR 环境不能使用 wasm-gc 后端（Node 不支持 js-string builtins）；请设置 ssr: "js" 或 backend: "auto"',
+          'The wasm-gc backend cannot be used in SSR environments (Node does not support js-string builtins); set ssr: "js" or backend: "auto"',
         )
       }
       return options.ssr === 'wasm-gc' ? 'wasm-gc' : 'js'
@@ -166,21 +166,21 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       }
     } catch (error) {
       log.warn(
-        `生成类型声明失败：${error instanceof Error ? error.message : String(error)}`,
+        `Failed to generate type declarations: ${error instanceof Error ? error.message : String(error)}`,
       )
       return
     }
     if (entries.length === 0) {
-      log.debug(`暂不生成类型声明：${skipped} 个包尚无 js 产物`)
+      log.debug(`Skipping type declarations: ${skipped} package(s) have no js output yet`)
       return
     }
-    if (skipped > 0) log.debug(`类型声明跳过 ${skipped} 个尚未构建的包`)
+    if (skipped > 0) log.debug(`Skipped type declarations for ${skipped} unbuilt package(s)`)
     const outFile = typesOutFile()
     if (writeDts(outFile, emitDts(entries, moonbitDeclarations))) {
       const shown = isInside(outFile, config.root)
         ? normalizePath(path.relative(config.root, outFile))
         : normalizePath(outFile)
-      log.info(`类型声明已生成：${shown}`)
+      log.info(`Type declarations generated: ${shown}`)
     }
   }
 
@@ -189,7 +189,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const api = analyzePackage(entry.module.workspace.packageMeta(entry.pkgPath))
       if (api.exports.length === 0) {
         log.warn(
-          `包 "${entry.module.name}/${entry.pkgPath}" 没有任何 #export_name 导出；请给要暴露给 JS 的函数加 #export_name("name")`,
+          `Package "${entry.module.name}/${entry.pkgPath}" has no #export_name exports; add #export_name("name") to the functions you want to expose to JS`,
         )
       }
     }
@@ -273,7 +273,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
   }
 
   function sendErrorOverlay(result: MoonBuildResult): void {
-    const message = formatDiagnostics(result.diagnostics, moduleBaseDirs())
+    const message = formatBuildFailure(result, moduleBaseDirs())
     const err = { message, stack: '', plugin: NAME }
     devServer?.environments.client?.hot?.send?.({ type: 'error', err })
   }
@@ -307,7 +307,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     })
     if (!included) {
       log.warn(
-        `未在 tsconfig 的 include 中包含 ${outName}，TypeScript 将无法获得 MoonBit 类型声明`,
+        `${outName} is not included in tsconfig "include"; TypeScript will not see the MoonBit type declarations`,
       )
     }
   }
@@ -331,7 +331,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
     if (query === 'url') return internalUrlId(module.name, pkgPath)
     if (query === 'raw') return internalRawId(module.name, pkgPath)
     throw mooncError(
-      `不支持的 query "?${query}"（包 "${module.name}/${pkgPath}"，仅支持 ?url / ?raw）`,
+      `Unsupported query "?${query}" (package "${module.name}/${pkgPath}", only ?url / ?raw are supported)`,
     )
   }
 
@@ -384,7 +384,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const artifact = scheduler?.getArtifact(pkgPath, 'wasm-gc')
       if (!artifact) {
         res.statusCode = 404
-        res.end(`[vite-plugin-moonbit] 未登记的 wasm 产物：${moduleName}/${pkgPath}`)
+        res.end(`[vite-plugin-moonbit] Unregistered wasm artifact: ${moduleName}/${pkgPath}`)
         return
       }
       const hash = scheduler?.getHash(pkgPath, 'wasm-gc') ?? '0'
@@ -432,7 +432,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       if (isInside(file, config.root)) return
       const module = project.findModuleForFile(file)
       if (!module || !module.workspace.isWatchedFile(file)) return
-      log.debug(`检测到 MoonBit 变更：${normalizePath(file)}`)
+      log.debug(`MoonBit change detected: ${normalizePath(file)}`)
       schedulerFor(module).schedule(file)
     }
     server.watcher.on('change', onChange)
@@ -468,7 +468,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
           const low = ['es2015', 'es2016', 'es2017', 'es2018', 'es2019', 'es2020', 'es2021']
           if (low.includes(target.toLowerCase())) {
             log.warn(
-              `build.target=${target} 不支持顶层 await，wasm 的 TLA 加载入口会失败；请改为 es2022/esnext，或设置 wasm.loadMode: "manual"`,
+              `build.target=${target} does not support top-level await, so the wasm TLA entry will fail; use es2022/esnext or set wasm.loadMode: "manual"`,
             )
           }
         }
@@ -497,7 +497,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       void cli.version(firstRoot).then((version) => {
         if (MoonCLI.isOlderVersion(version)) {
           log.warn(
-            `moon 版本 ${version} 低于期望的 0.1.20261126，--output-json 的 artifact 事件可能不可用`,
+            `moon version ${version} is older than the expected 0.1.20261126; --output-json artifact events may be unavailable`,
           )
         }
       })
@@ -520,16 +520,16 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         const artifact = parseArtifactPublicId(bare)
         if (artifact) {
           const module = project.getModule(artifact.moduleName)
-          if (!module) throw mooncError(`未知的 MoonBit 模块 "${artifact.moduleName}"`)
+          if (!module) throw mooncError(`Unknown MoonBit module "${artifact.moduleName}"`)
           const result = await ensurePackage(envName, module, artifact.pkgPath)
           if (!result.ok) {
-            throw mooncError(formatDiagnostics(result.diagnostics, moduleBaseDirs()))
+            throw mooncError(formatBuildFailure(result, moduleBaseDirs()))
           }
           const backend = resolveBackend(envName)
           const record = schedulerFor(module).getArtifact(artifact.pkgPath, backend)
           if (!record) {
             throw mooncError(
-              `未找到包 "${artifact.moduleName}/${artifact.pkgPath}" 的 ${backend} 产物`,
+              `No ${backend} artifact found for package "${artifact.moduleName}/${artifact.pkgPath}"`,
             )
           }
           return normalizePath(record.path)
@@ -571,7 +571,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
 
       const result = await ensurePackage(envName, module, pkgPath)
       if (!result.ok) {
-        throw mooncError(formatDiagnostics(result.diagnostics, moduleBaseDirs()))
+        throw mooncError(formatBuildFailure(result, moduleBaseDirs()))
       }
       writeTypes()
       const backend = resolveBackend(envName)
@@ -579,7 +579,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       const artifact = scheduler.getArtifact(pkgPath, backend)
       if (!artifact) {
         throw mooncError(
-          `未找到包 "${module.name}/${pkgPath}" 的 ${backend} 产物；请确认 moon build 成功且包为 pkgtype(kind: "foreign_library")`,
+          `No ${backend} artifact found for package "${module.name}/${pkgPath}"; make sure moon build succeeds and the package uses pkgtype(kind: "foreign_library")`,
         )
       }
 
@@ -630,7 +630,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
         changed = await rebuildForHotUpdate(module)
       } catch (error) {
         log.error(
-          `MoonBit 重编译失败：${error instanceof Error ? error.message : String(error)}`,
+          `MoonBit rebuild failed: ${error instanceof Error ? error.message : String(error)}`,
         )
         return []
       } finally {
@@ -639,7 +639,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
       if (changed.length === 0) return []
       const updated = invalidatePackageModules(changed, this.environment)
       if (updated.length === 0) return []
-      log.info(`MoonBit 热更新：${changed.join(', ')}`)
+      log.info(`MoonBit hot update: ${changed.join(', ')}`)
       return updated
     },
 
@@ -679,7 +679,7 @@ export default function moonc(rawOptions: MooncOptions): Plugin {
               : file.source.byteLength
           return `${file.fileName} (${size} B)`
         })
-      if (entries.length > 0) log.info(`构建产物：${entries.join(', ')}`)
+      if (entries.length > 0) log.info(`Build artifacts: ${entries.join(', ')}`)
     },
   }
 }

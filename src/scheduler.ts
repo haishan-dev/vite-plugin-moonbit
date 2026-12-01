@@ -104,7 +104,7 @@ export class BuildScheduler {
     if (this.timer) clearTimeout(this.timer)
     this.timer = setTimeout(() => {
       this.timer = null
-      this.deps.log.debug(`重建触发：${reason}`)
+      this.deps.log.debug(`Rebuild triggered: ${reason}`)
       void this.rebuildAll()
     }, debounce)
   }
@@ -119,7 +119,7 @@ export class BuildScheduler {
         await this.ensure(target.backend, target.profile, target.packages)
       } catch (error) {
         this.deps.log.error(
-          `重建失败：${error instanceof Error ? error.message : String(error)}`,
+          `Rebuild failed: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
     }
@@ -175,7 +175,7 @@ export class BuildScheduler {
     profile: MooncProfile,
     packages: string[],
   ): Promise<MoonBuildResult> {
-    if (this.disposed) throw new Error('[vite-plugin-moonbit] 调度器已释放')
+    if (this.disposed) throw new Error('[vite-plugin-moonbit] scheduler has been disposed')
     const log = this.deps.log
     const result = await this.deps.cli.build({
       moonRoot: this.deps.ws.moonRoot,
@@ -215,8 +215,8 @@ export class BuildScheduler {
       this.lastBackend = backend
       this.lastProfile = profile
       log.debug(
-        `moon build 完成：backend=${backend} profile=${profile} ${result.durationMs}ms` +
-          (changed ? '（产物已变化）' : '（产物未变化）'),
+        `moon build finished: backend=${backend} profile=${profile} ${result.durationMs}ms` +
+          (changed ? ' (artifacts changed)' : ' (artifacts unchanged)'),
       )
     } else {
       this.errorCount = result.diagnostics.filter((d) => d.level === 'error').length

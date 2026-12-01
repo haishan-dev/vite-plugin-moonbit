@@ -171,7 +171,7 @@ export class MoonCLI {
         child.kill()
         reject(
           mooncError(
-            `moon 构建超时（${this.opts.timeout}ms），可通过 options.timeout 调整。命令：${this.opts.moonBin} ${args.join(' ')}`,
+            `moon build timed out after ${this.opts.timeout}ms; adjust options.timeout. Command: ${this.opts.moonBin} ${args.join(' ')}`,
           ),
         )
       }, this.opts.timeout)
@@ -203,7 +203,7 @@ export class MoonCLI {
     const code = (error as NodeJS.ErrnoException | undefined)?.code
     if (code === 'ENOENT') {
       return mooncError(
-        `找不到 moon 可执行文件，请安装 MoonBit 工具链或设置 options.moonBin（当前：${this.opts.moonBin}）`,
+        `Could not find the moon executable; install the MoonBit toolchain or set options.moonBin (current: ${this.opts.moonBin})`,
       )
     }
     return error instanceof Error ? error : new Error(String(error))

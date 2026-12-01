@@ -19,7 +19,7 @@ export function findMoonRoot(start: string): string {
     const parent = path.dirname(dir)
     if (parent === dir) {
       throw mooncError(
-        `未在 ${normalizePath(path.resolve(start))} 及其祖先目录找到 moon.mod；如项目在子目录，请设置 projectRoot`,
+        `Could not find moon.mod in ${normalizePath(path.resolve(start))} or any parent directory; set projectRoot if the project is in a subdirectory`,
       )
     }
     dir = parent
@@ -96,10 +96,10 @@ export class MoonWorkspace {
       const legacy = path.join(dir, 'moon.pkg.json')
       if (fs.existsSync(legacy)) {
         throw mooncError(
-          `检测到旧格式 moon.pkg.json（包 "${pkgPath}"），请先执行 "moon -C ${normalizePath(this.moonRoot)} fmt" 迁移`,
+          `Found legacy moon.pkg.json (package "${pkgPath}"); run "moon -C ${normalizePath(this.moonRoot)} fmt" to migrate first`,
         )
       }
-      throw mooncError(`包 "${pkgPath}" 不存在或缺少 moon.pkg（相对 ${normalizePath(this.moonRoot)}）`)
+      throw mooncError(`Package "${pkgPath}" does not exist or is missing moon.pkg (relative to ${normalizePath(this.moonRoot)})`)
     }
 
     const mtimeMs = fs.statSync(moonPkgFile).mtimeMs
@@ -130,17 +130,17 @@ export class MoonWorkspace {
     const warnings: string[] = []
     if (meta.kind === 'library') {
       throw mooncError(
-        `包 "${pkgPath}" 是 library，无法产出独立产物；请改为 pkgtype(kind: "foreign_library")`,
+        `Package "${pkgPath}" is a library and cannot produce a standalone artifact; use pkgtype(kind: "foreign_library") instead`,
       )
     }
     if (meta.kind === 'executable') {
       throw mooncError(
-        `包 "${pkgPath}" 是 executable，产物包含 main 与 node 内置模块，不能用于浏览器；请建一个 foreign_library 包装包`,
+        `Package "${pkgPath}" is an executable; its output contains main and Node built-ins and cannot run in the browser. Create a foreign_library wrapper package`,
       )
     }
     if (backend === 'wasm-gc' && !meta.useJsBuiltinString) {
       warnings.push(
-        `包 "${pkgPath}" 未启用 use-js-builtin-string，字符串将以不透明 GC 对象跨边界；建议在 moon.pkg 中开启`,
+        `Package "${pkgPath}" does not enable use-js-builtin-string; strings will cross the boundary as opaque GC objects. Enable it in moon.pkg`,
       )
     }
     return warnings

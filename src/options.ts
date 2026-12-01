@@ -75,7 +75,7 @@ export function mooncError(message: string): Error {
 
 function assertBackend(backend: string, where: string): asserts backend is MooncBackend {
   if (backend !== 'js' && backend !== 'wasm' && backend !== 'wasm-gc') {
-    throw mooncError(`${where} 的 backend "${backend}" 无效，可选 'js' | 'wasm' | 'wasm-gc'`)
+    throw mooncError(`Invalid backend "${backend}" in ${where}; expected 'js' | 'wasm' | 'wasm-gc'`)
   }
 }
 
@@ -83,14 +83,14 @@ function assertBackend(backend: string, where: string): asserts backend is Moonc
 function assertImplementedBackend(backend: MooncBackend, where: string): void {
   if (backend === 'wasm') {
     throw mooncError(
-      `${where} 使用 wasm（线性内存后端，--target wasm）为 P2 规划项，本版本未实现；请使用 "wasm-gc" 或 "js"`,
+      `${where} uses wasm (linear-memory backend, --target wasm), which is planned for P2 and not implemented in this version; use "wasm-gc" or "js"`,
     )
   }
 }
 
 /** 同步校验与默认值填充；尽早失败，错误信息必须可操作。 */
 export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptions {
-  if (!raw) throw mooncError('缺少插件配置')
+  if (!raw) throw mooncError('Missing plugin options')
   const backend = raw.backend ?? 'js'
   if (backend !== 'auto') {
     assertBackend(backend, 'options.backend')
@@ -98,7 +98,7 @@ export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptio
   }
 
   if (raw.ssr === 'wasm-gc') {
-    throw mooncError('Node 无法实例化 js-string wasm（见设计文档 §2.3），SSR 请使用 js 后端')
+    throw mooncError('Node cannot instantiate js-string wasm (see design doc §2.3); use the js backend for SSR')
   }
 
   const profile =
@@ -122,7 +122,7 @@ export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptio
       : { debounce: (raw.watch && typeof raw.watch === 'object' && raw.watch.debounce) || 80 }
 
   if (watch && watch.debounce < 0) {
-    throw mooncError('options.watch.debounce 不能为负数')
+    throw mooncError('options.watch.debounce must not be negative')
   }
 
   return {

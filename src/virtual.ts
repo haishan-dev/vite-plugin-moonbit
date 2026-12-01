@@ -101,7 +101,7 @@ export function renderApiModule(ctx: RenderContext): string {
   }
   if (backend === 'wasm') {
     throw mooncError(
-      `包 "${ctx.moduleName}/${ctx.meta.path}" 使用 wasm（线性内存后端）：该后端为 P2 规划项，本版本未实现`,
+      `Package "${ctx.moduleName}/${ctx.meta.path}" uses wasm (linear-memory backend): this backend is planned for P2 and is not implemented in this version`,
     )
   }
   return renderWasmLoader(ctx)
@@ -110,7 +110,7 @@ export function renderApiModule(ctx: RenderContext): string {
 export function renderUrlModule(ctx: RenderContext): string {
   if (ctx.artifact.backend !== 'wasm-gc') {
     throw mooncError(
-      `"${ctx.moduleName}/${ctx.meta.path}?url" 仅适用于 wasm-gc 后端（当前：${ctx.artifact.backend}）`,
+      `"${ctx.moduleName}/${ctx.meta.path}?url" is only available for the wasm-gc backend (current: ${ctx.artifact.backend})`,
     )
   }
   return `${renderWasmUrl(ctx)}\nconst url = __url\nexport default url\n`
@@ -210,7 +210,7 @@ function renderWasmLoader(ctx: RenderContext): string {
       '}',
       'function __get(name) {',
       '  if (!__exports) {',
-      '    throw new Error("[vite-plugin-moonbit] 请先 await init() 再调用 " + name);',
+      '    throw new Error("[vite-plugin-moonbit] call await init() before using " + name);',
       '  }',
       '  return __exports[name];',
       '}',

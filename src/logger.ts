@@ -47,22 +47,39 @@ export interface MoonDiagnostic {
   context?: string
 }
 
-/** 把 moon 的 diagnostic 格式化为 `file:line:col level[code]: message`。 */
+/** 把 moon 的 diagnostic 格式化为 `file:line:col level[code]: message`（不含日志前缀）。 */
 export function formatDiagnostics(
   diagnostics: MoonDiagnostic[],
   baseDirs: string[],
 ): string {
-  if (diagnostics.length === 0) return `${PREFIX} MoonBit 构建失败（无诊断信息）`
   return diagnostics
     .map((d) => {
       const loc = formatLoc(d.loc)
       const code = d.error_code === undefined ? '' : `[${d.error_code}]`
       const level = d.level === 'warning' ? 'warning' : (d.level || 'error')
       const file = shortenPath(d.path, baseDirs)
-      const head = `${file}${loc ? `:${loc}` : ''} ${level}${code}: ${d.message}`
-      return `${PREFIX} ${head}`
+      return `${file}${loc ? `:${loc}` : ''} ${level}${code}: ${d.message}`
     })
     .join('\n')
+}
+
+export interface BuildFailureLike {
+  diagnostics: MoonDiagnostic[]
+  stderr: string
+  exitCode: number | null
+  command: string
+}
+
+/**
+ * 构建失败的可读信息：优先结构化诊断；moon 的致命错误（依赖下载、路径不存在、
+ * 文件锁冲突等）只写 stderr，此时直接透出 stderr，避免只剩“无诊断信息”。
+ */
+export function formatBuildFailure(result: BuildFailureLike, baseDirs: string[]): string {
+  if (result.diagnostics.length > 0) return formatDiagnostics(result.diagnostics, baseDirs)
+  const header = `MoonBit build failed (exit ${result.exitCode ?? 'null'}): ${result.command}`
+  const detail = result.stderr.trim()
+  if (detail) return `${header}\n${detail}`
+  return `${header}\nNo moon output was captured; run the command above manually to see the cause`
 }
 
 function formatLoc(loc?: string): string {
