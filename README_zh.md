@@ -109,14 +109,6 @@ moonbit({
 - 只失效产物变化的包，并把对应虚拟模块返回给 Vite 做 HMR；没有 HMR 边界时由 Vite 自动回退整页刷新。
 - Vite root 之外的 MoonBit 模块采用重建 + 整页刷新。
 
-## CLI
-
-```bash
-npx moonbit-vite test [--root <dir>] [args...]
-```
-
-在最近的 `moon.mod` 目录执行 `moon test`，其余参数原样转发。
-
 ## 类型声明
 
 - 在 Vite 启动时生成，构建后刷新；默认文件为 `<vite root>/moonbit-env.d.ts`。

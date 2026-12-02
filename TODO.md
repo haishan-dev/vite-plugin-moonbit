@@ -17,10 +17,6 @@
 - 变化判断采用「重建前后产物 hash 对比」；同一模块并发 `hotUpdate` 共享一次重建，避免空构建覆盖变化结果。
 - 实测：修改 `hello.mbt` 后发出 `js-update /src/App.tsx`；无 HMR 边界时由 Vite 回退刷新。
 
-### `moonbit-vite test`
-
-- `moonbit-vite test [--root <dir>] [args...]` 在最近的 `moon.mod` 执行 `moon test` 并转发参数。
-
 ---
 
 ## P0

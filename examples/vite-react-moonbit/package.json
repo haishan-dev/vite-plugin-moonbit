@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "preview:wasm-gc": "vite preview --mode wasm-gc",
     "typecheck": "tsc --noEmit",
-    "test": "moonbit-vite test --target wasm-gc",
+    "test": "moon test --target wasm-gc",
     "verify": "node verify.mjs"
   },
   "dependencies": {

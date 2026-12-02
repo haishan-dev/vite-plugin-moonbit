@@ -109,14 +109,6 @@ Select the backend through the plugin option. The example project maps `vite --m
 - Only packages whose artifacts changed are invalidated, and their virtual modules are returned to Vite for HMR. Without an HMR boundary, Vite falls back to a full reload.
 - MoonBit modules outside the Vite root are rebuilt and refreshed with a full page reload.
 
-## CLI
-
-```bash
-npx moonbit-vite test [--root <dir>] [args...]
-```
-
-Runs `moon test` in the nearest `moon.mod` directory and forwards the remaining arguments.
-
 ## Type declarations
 
 - Generated at Vite startup and refreshed after builds; the default file is `<vite root>/moonbit-env.d.ts`.
