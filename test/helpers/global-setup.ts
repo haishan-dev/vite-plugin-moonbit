@@ -11,7 +11,7 @@ import { copyExample } from './fixture.js'
  * scratch in every fixture.
  */
 export default function setup(): () => void {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-seed-'))
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'vite-moonbit-seed-'))
   try {
     copyExample(dir)
     execFileSync('moon', ['build', '--target', 'js', '--output-json', 'src/hello_mbt'], {
@@ -34,6 +34,10 @@ export default function setup(): () => void {
   }
 
   return () => {
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 })
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 })
+    } catch (error) {
+      console.warn(`[integration] failed to remove seed ${dir}: ${String(error)}`)
+    }
   }
 }

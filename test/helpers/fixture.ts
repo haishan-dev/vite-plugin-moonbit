@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const exampleRoot = path.join(repoRoot, 'examples', 'vite-react-moonbit')
+/** Canonical temp root: os.tmpdir() can be an 8.3 short path on Windows CI; Vite's fs allow list must use the long form. */
+const tempRoot = fs.realpathSync.native(os.tmpdir())
 
 const EXCLUDED_DIRS = new Set(['node_modules', 'dist', '_build', '.mooncakes', '.vite', '.vite-temp'])
 const EXCLUDED_PREFIXES = ['.chrome-profile']
@@ -43,7 +45,7 @@ export interface FixtureOptions {
  * global-setup (unless `emptyMooncakes` is set).
  */
 export function createFixture(options: FixtureOptions = {}): Fixture {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-test-'))
+  const dir = fs.mkdtempSync(path.join(tempRoot, 'vite-moonbit-test-'))
   copyExample(dir)
 
   if (!options.emptyMooncakes) {
@@ -64,9 +66,19 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
     try {
       fs.unlinkSync(link)
     } catch {
-      // Already removed
+      // Ignore: already removed
     }
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 })
+    if (fs.existsSync(link)) {
+      // Never recurse through the junction into the repo's node_modules
+      console.warn(`[integration] skipped cleanup, node_modules link is busy: ${dir}`)
+      return
+    }
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 })
+    } catch (error) {
+      // Temp cleanup must not fail the suite; Windows may still hold handles briefly
+      console.warn(`[integration] failed to remove ${dir}: ${String(error)}`)
+    }
   }
   return { dir, cleanup }
 }
