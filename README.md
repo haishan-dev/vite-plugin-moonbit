@@ -131,6 +131,8 @@ A minimal `tsconfig.json`:
 
 ## Repository example
 
+The example is maintained in the repository only and is not included in the published package: [examples/vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit).
+
 ```
 examples/vite-react-moonbit/
 ├─ moon.mod              # module rooted here, source = "src"

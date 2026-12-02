@@ -131,6 +131,8 @@ moonbit({
 
 ## 仓库示例
 
+示例仅存在于仓库中，不随 npm 包发布：[examples/vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit)。
+
 ```
 examples/vite-react-moonbit/
 ├─ moon.mod              # 模块根，source = "src"
