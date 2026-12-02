@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import type { MoonDiagnostic } from './logger.js'
 import { moonbitError, type MoonBitBackend, type MoonBitProfile } from './options.js'
 
@@ -30,12 +30,22 @@ export interface MoonBuildResult {
   stderr: string
 }
 
+export type MoonSpawn = (
+  command: string,
+  args: readonly string[],
+  options: SpawnOptions,
+) => ChildProcess
+
 export interface MoonCLIOptions {
   moonBin: string
   extraArgs: string[]
   timeout: number
   debug: (message: string) => void
   warn: (message: string) => void
+  /** Process spawner; injectable so tests can simulate moon without a real toolchain. */
+  spawn?: MoonSpawn
+  /** Retry delays for transient dependency-install failures; injectable so tests run instantly. */
+  retryDelaysMs?: number[]
 }
 
 const EXPECTED_MOON_VERSION = '0.1.20261126'
@@ -101,9 +111,10 @@ export class MoonCLI {
 
   async build(req: MoonBuildRequest): Promise<MoonBuildResult> {
     const startedAt = Date.now()
-    const totalAttempts = INSTALL_RETRY_DELAYS_MS.length + 1
+    const retryDelays = this.opts.retryDelaysMs ?? INSTALL_RETRY_DELAYS_MS
+    const totalAttempts = retryDelays.length + 1
     let result = await this.buildOnce(req, startedAt)
-    for (const [index, retryDelay] of INSTALL_RETRY_DELAYS_MS.entries()) {
+    for (const [index, retryDelay] of retryDelays.entries()) {
       if (!isTransientInstallFailure(result)) break
       this.opts.warn(
         `moon build could not install dependencies (${summarizeFailure(result)}); retrying in ${retryDelay}ms (attempt ${index + 2}/${totalAttempts})`,
@@ -205,9 +216,10 @@ export class MoonCLI {
     cwd: string,
   ): Promise<{ code: number | null; stdout: string; stderr: string }> {
     return new Promise((resolvePromise, reject) => {
-      let child: ReturnType<typeof spawn>
+      let child: ChildProcess
+      const runner = this.opts.spawn ?? spawn
       try {
-        child = spawn(this.opts.moonBin, args, {
+        child = runner(this.opts.moonBin, args, {
           cwd,
           windowsHide: true,
           env: {

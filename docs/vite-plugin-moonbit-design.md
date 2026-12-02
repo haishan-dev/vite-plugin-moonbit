@@ -901,6 +901,8 @@ export default function App() {
 
 ### 12.5 自动化验收脚本设计（`verify.mjs`）
 
+> 已由 `test/` 下的 Vitest 套件取代（`npm run test`），本节保留为历史设计记录。当前实现见根目录 `vitest.config.ts`、`test/unit`、`test/integration` 与 `.github/workflows/ci.yml`。
+
 纯 Node 实现（`node:child_process` + `node:fs`），不引入测试框架，避免额外依赖：
 
 ```

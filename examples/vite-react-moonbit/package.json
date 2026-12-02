@@ -12,8 +12,7 @@
     "preview": "vite preview",
     "preview:wasm-gc": "vite preview --mode wasm-gc",
     "typecheck": "tsc --noEmit",
-    "test": "moon test --target wasm-gc",
-    "verify": "node verify.mjs"
+    "test": "moon test --target wasm-gc"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -50,7 +50,12 @@
     "build:js": "npm run build:js -w vite-react-moonbit",
     "typecheck:example": "npm run typecheck -w vite-react-moonbit",
     "test:example": "npm run test -w vite-react-moonbit",
-    "verify": "npm run verify -w vite-react-moonbit"
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "npm run build && vitest run --project integration",
+    "test:watch": "vitest --project unit",
+    "typecheck:test": "tsc -p tsconfig.test.json --noEmit",
+    "verify": "npm run test"
   },
   "peerDependencies": {
     "vite": ">=6.0.0"
@@ -58,7 +63,8 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "typescript": "7.1.0-beta",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=20.19.0"

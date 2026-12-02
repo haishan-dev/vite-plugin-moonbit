@@ -1,5 +1,7 @@
 # @haishan-dev/vite-plugin-moonbit
 
+[![CI](https://github.com/haishan-dev/vite-plugin-moonbit/actions/workflows/ci.yml/badge.svg)](https://github.com/haishan-dev/vite-plugin-moonbit/actions/workflows/ci.yml)
+
 A Vite plugin that brings MoonBit into the normal Vite workflow: import MoonBit packages from TS/JS with plain module specifiers, and let `vite dev` / `vite build` compile them on demand.
 
 Supported backends: `js` (default) and `wasm-gc`. The linear-memory `wasm` backend is planned for P2 and is not implemented yet.
@@ -148,7 +150,6 @@ examples/vite-react-moonbit/
 ├─ src/root.mbt
 ├─ src/hello_mbt/        # MoonBit package (foreign_library)
 ├─ src/markdown_lib/     # wrapper around a mooncakes package
-└─ verify.mjs            # automated acceptance script
 ```
 
 Development commands in this repository:
@@ -161,8 +162,12 @@ npm run build:js       # build the example with js
 npm run build:wasm-gc  # build the example with wasm-gc
 npm run typecheck      # type-check the plugin
 npm run typecheck:example
+npm run typecheck:test # type-check the test suite
 npm run test:example   # equals moon test --target wasm-gc
-npm run verify         # acceptance suite for the example
+npm run test           # unit + integration tests (Vitest)
+npm run test:unit      # pure functions and CLI parsing
+npm run test:integration
+npm run verify         # alias for npm run test
 ```
 
 ## License

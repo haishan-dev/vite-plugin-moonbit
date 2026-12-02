@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install MoonBit (Linux)
+        if: runner.os == 'Linux'
+        run: curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+
+      - name: Install MoonBit (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+
+      - name: Add MoonBit to PATH (Linux)
+        if: runner.os == 'Linux'
+        run: echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Add MoonBit to PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "$env:USERPROFILE\.moon\bin" >> $env:GITHUB_PATH
+
+      - name: Cache MoonBit registry and packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.moon
+          # Dependency versions are pinned in moon.mod/moon.pkg; package.json adds
+          # the local module wiring. Changing any of them invalidates the cache.
+          key: moon-${{ runner.os }}-${{ hashFiles('examples/**/moon.mod', 'examples/**/moon.pkg', 'examples/**/package.json') }}
+          restore-keys: |
+            moon-${{ runner.os }}-
+
+      - name: Verify toolchain
+        run: moon version
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
+
+      - run: npm run typecheck:test
+
+      - run: npm run verify

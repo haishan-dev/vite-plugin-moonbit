@@ -1,5 +1,7 @@
 # @haishan-dev/vite-plugin-moonbit
 
+[![CI](https://github.com/haishan-dev/vite-plugin-moonbit/actions/workflows/ci.yml/badge.svg)](https://github.com/haishan-dev/vite-plugin-moonbit/actions/workflows/ci.yml)
+
 让 MoonBit 融入常规 Vite 工作流：在 TS/JS 里用普通模块名 import MoonBit 包，由 `vite dev` / `vite build` 按需编译。
 
 支持的后端：`js`（默认）与 `wasm-gc`；线性内存 `wasm` 为 P2 规划项，本版本未实现。
@@ -148,7 +150,6 @@ examples/vite-react-moonbit/
 ├─ src/root.mbt
 ├─ src/hello_mbt/        # MoonBit 包（foreign_library）
 ├─ src/markdown_lib/     # mooncakes 包的本地包装
-└─ verify.mjs            # 自动化验收脚本
 ```
 
 本仓库的开发命令：
@@ -161,8 +162,12 @@ npm run build:js       # 示例构建 js
 npm run build:wasm-gc  # 示例构建 wasm-gc
 npm run typecheck      # 插件类型检查
 npm run typecheck:example
+npm run typecheck:test # 测试代码类型检查
 npm run test:example   # 等价 moon test --target wasm-gc
-npm run verify         # 示例项目自动化验收
+npm run test           # 单元 + 集成测试（Vitest）
+npm run test:unit      # 纯函数与 CLI 解析
+npm run test:integration
+npm run verify         # 等价 npm run test
 ```
 
 ## 许可证
