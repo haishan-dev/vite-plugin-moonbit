@@ -2,11 +2,11 @@ import { resolve } from 'node:path'
 import { PREFIX } from './logger.js'
 
 /** 产物后端，与 `moon build --target` 对齐：js / wasm（线性内存）/ wasm-gc */
-export type MooncBackend = 'js' | 'wasm' | 'wasm-gc'
+export type MoonBitBackend = 'js' | 'wasm' | 'wasm-gc'
 
-export type MooncProfile = 'debug' | 'release'
+export type MoonBitProfile = 'debug' | 'release'
 
-export interface MooncWasmOptions {
+export interface MoonBitWasmOptions {
   /** 生成模块的加载方式：tla=顶层 await 直接导出；manual=导出 init() */
   loadMode?: 'tla' | 'manual'
   /** 是否启用 JS String Builtins（对应 moon.pkg 的 use-js-builtin-string） */
@@ -15,15 +15,15 @@ export interface MooncWasmOptions {
   importedStringConstants?: string
 }
 
-export interface MooncOptions {
+export interface MoonBitOptions {
   /** moon 模块根（含 moon.mod）。默认从 Vite root 向上查找 */
   projectRoot?: string
 
   /** 全局默认后端，默认 'js'；'auto' = 客户端 wasm-gc、SSR/Node 用 js */
-  backend?: MooncBackend | 'auto'
+  backend?: MoonBitBackend | 'auto'
 
   /** 编译 profile。默认 dev='debug'、build='release' */
-  profile?: MooncProfile | { dev?: MooncProfile; build?: MooncProfile }
+  profile?: MoonBitProfile | { dev?: MoonBitProfile; build?: MoonBitProfile }
 
   /** moon 可执行文件，默认 'moon' */
   moonBin?: string
@@ -42,7 +42,7 @@ export interface MooncOptions {
   ssr?: 'auto' | 'js' | 'wasm-gc' | 'error'
 
   /** wasm-gc 加载参数 */
-  wasm?: MooncWasmOptions
+  wasm?: MoonBitWasmOptions
 
   /** 构建超时（ms），默认 120000 */
   timeout?: number
@@ -52,8 +52,8 @@ export interface MooncOptions {
 
 export interface NormalizedOptions {
   projectRoot?: string
-  backend: MooncBackend | 'auto'
-  profile: { dev: MooncProfile; build: MooncProfile }
+  backend: MoonBitBackend | 'auto'
+  profile: { dev: MoonBitProfile; build: MoonBitProfile }
   moonBin: string
   extraArgs: string[]
   targetDir?: string
@@ -69,27 +69,27 @@ export interface NormalizedOptions {
   logLevel: 'silent' | 'info' | 'debug'
 }
 
-export function mooncError(message: string): Error {
+export function moonbitError(message: string): Error {
   return new Error(`${PREFIX} ${message}`)
 }
 
-function assertBackend(backend: string, where: string): asserts backend is MooncBackend {
+function assertBackend(backend: string, where: string): asserts backend is MoonBitBackend {
   if (backend !== 'js' && backend !== 'wasm' && backend !== 'wasm-gc') {
-    throw mooncError(`Invalid backend "${backend}" in ${where}; expected 'js' | 'wasm' | 'wasm-gc'`)
+    throw moonbitError(`Invalid backend "${backend}" in ${where}; expected 'js' | 'wasm' | 'wasm-gc'`)
   }
 }
 
 /** 线性内存 wasm 后端（--target wasm）尚未实现，尽早给出可操作错误。 */
-function assertImplementedBackend(backend: MooncBackend, where: string): void {
+function assertImplementedBackend(backend: MoonBitBackend, where: string): void {
   if (backend === 'wasm') {
-    throw mooncError(
+    throw moonbitError(
       `${where} uses wasm (linear-memory backend, --target wasm), which is planned for P2 and not implemented in this version; use "wasm-gc" or "js"`,
     )
   }
 }
 
 /** 同步校验与默认值填充；尽早失败，错误信息必须可操作。 */
-export function normalizeOptions(raw?: MooncOptions): NormalizedOptions {
+export function normalizeOptions(raw?: MoonBitOptions): NormalizedOptions {
   const input = raw ?? {}
   const backend = input.backend ?? 'js'
   if (backend !== 'auto') {
@@ -98,7 +98,7 @@ export function normalizeOptions(raw?: MooncOptions): NormalizedOptions {
   }
 
   if (input.ssr === 'wasm-gc') {
-    throw mooncError('Node cannot instantiate js-string wasm (see design doc §2.3); use the js backend for SSR')
+    throw moonbitError('Node cannot instantiate js-string wasm (see design doc §2.3); use the js backend for SSR')
   }
 
   const profile =
@@ -122,7 +122,7 @@ export function normalizeOptions(raw?: MooncOptions): NormalizedOptions {
       : { debounce: (input.watch && typeof input.watch === 'object' && input.watch.debounce) || 80 }
 
   if (watch && watch.debounce < 0) {
-    throw mooncError('options.watch.debounce must not be negative')
+    throw moonbitError('options.watch.debounce must not be negative')
   }
 
   return {

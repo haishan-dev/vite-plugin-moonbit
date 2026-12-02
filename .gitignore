@@ -7,7 +7,7 @@ node_modules/
 dist/
 *.tgz
 moonbit-env.d.ts
-.vite-moonc/
+.vite-moonbit/
 .chrome-profile*/
 
 .trae/

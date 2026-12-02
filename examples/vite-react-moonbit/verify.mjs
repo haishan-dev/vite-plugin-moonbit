@@ -40,10 +40,9 @@ function runViteBuild(outDir, backend) {
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
-      [viteBin, 'build', '--outDir', outDir, '--emptyOutDir', '--bypass-lock'],
+      [viteBin, 'build', '--outDir', outDir, '--emptyOutDir', '--bypass-lock', '--mode', backend],
       {
         cwd: exampleRoot,
-        env: { ...process.env, MOONC_BACKEND: backend },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     )
@@ -55,9 +54,8 @@ function runViteBuild(outDir, backend) {
 }
 
 function startVite(args, backend) {
-  const child = spawn(process.execPath, [viteBin, ...args], {
+  const child = spawn(process.execPath, [viteBin, ...args, '--mode', backend], {
     cwd: exampleRoot,
-    env: { ...process.env, MOONC_BACKEND: backend },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   })
@@ -240,12 +238,12 @@ async function withBrowser(url, checks) {
   }
 }
 
-const expectedHeading = 'Hello, 世界 itang from vite-moonc!'
+const expectedHeading = 'Hello, 世界 itang from vite-moonbit!'
 const distRoot = path.join(exampleRoot, 'dist')
 const distJs = path.join(distRoot, 'js')
 const distWasm = path.join(distRoot, 'wasm-gc')
 
-console.log('== 1. vite build (MOONC_BACKEND=js) ==')
+console.log('== 1. vite build (--mode js) ==')
 const jsBuild = await runViteBuild('dist/js', 'js')
 if (jsBuild.code !== 0) console.log(jsBuild.output)
 assert('A0 build:js 退出码为 0', jsBuild.code === 0, `exit=${jsBuild.code}`)
@@ -253,8 +251,8 @@ assert('A0 build:js 退出码为 0', jsBuild.code === 0, `exit=${jsBuild.code}`)
 const jsChunks = walk(distJs, (file) => file.endsWith('.js'))
 const jsCombined = jsChunks.map((file) => fs.readFileSync(file, 'utf8')).join('\n')
 assert(
-  'A1 js bundle 含 MoonBit 文案 "from vite-moonc!"',
-  jsCombined.includes('from vite-moonc!'),
+  'A1 js bundle 含 MoonBit 文案 "from vite-moonbit!"',
+  jsCombined.includes('from vite-moonbit!'),
   `${jsChunks.length} 个 js chunk`,
 )
 assert('A2 dist/js 中无 .wasm', walk(distJs, (file) => file.endsWith('.wasm')).length === 0)
@@ -273,7 +271,7 @@ assert(
     /export function get_age\(user: any\): MoonBit\.Int;/.test(dts),
 )
 
-console.log('\n== 2. vite build (MOONC_BACKEND=wasm-gc) ==')
+console.log('\n== 2. vite build (--mode wasm-gc) ==')
 const wasmBuild = await runViteBuild('dist/wasm-gc', 'wasm-gc')
 if (wasmBuild.code !== 0) console.log(wasmBuild.output)
 assert('B0 build:wasm-gc 退出码为 0', wasmBuild.code === 0, `exit=${wasmBuild.code}`)
@@ -312,12 +310,12 @@ assert(
   expectedWasmExports.every((name) => allExports.includes(name)),
   allExports.join(','),
 )
-const manifestFile = path.join(distWasm, 'moonc-manifest.json')
+const manifestFile = path.join(distWasm, 'moonbit-manifest.json')
 const manifest = fs.existsSync(manifestFile)
   ? JSON.parse(fs.readFileSync(manifestFile, 'utf8'))
   : null
 assert(
-  'B4 moonc-manifest.json 记录了包与后端',
+  'B4 moonbit-manifest.json 记录了包与后端',
   Boolean(manifest) &&
     manifest.packages?.some(
       (pkg) => pkg.path === 'itang/hello_lib/hello_mbt' && pkg.backend === 'wasm-gc' && pkg.hash,
@@ -399,34 +397,34 @@ try {
   const moduleId = Buffer.from('itang/hello_lib', 'utf8').toString('base64url')
   const pkgId = Buffer.from('hello_mbt', 'utf8').toString('base64url')
   const moduleResponse = await waitForHttp(
-    `${devBase}/@id/__x00__moonc:api:${moduleId}:${pkgId}`,
+    `${devBase}/@id/__x00__moonbit:api:${moduleId}:${pkgId}`,
   )
   const moduleText = await moduleResponse.text()
   assert(
     'D2 dev 虚拟模块含 instantiateStreaming 与 wasm URL',
     moduleResponse.status === 200 &&
       moduleText.includes('instantiateStreaming') &&
-      moduleText.includes('/__moonc/wasm/'),
+      moduleText.includes('/__moonbit/wasm/'),
     `status=${moduleResponse.status}`,
   )
 
   const encoded = Buffer.from('itang/hello_lib\nhello_mbt', 'utf8').toString(
     'base64url',
   )
-  const wasmResponse = await fetch(`${devBase}/__moonc/wasm/${encoded}.wasm`)
+  const wasmResponse = await fetch(`${devBase}/__moonbit/wasm/${encoded}.wasm`)
   const wasmBytes = new Uint8Array(await wasmResponse.arrayBuffer())
   assert(
-    'D3 /__moonc/wasm 返回 200 + application/wasm + 体积 > 1024',
+    'D3 /__moonbit/wasm 返回 200 + application/wasm + 体积 > 1024',
     wasmResponse.status === 200 &&
       wasmResponse.headers.get('content-type') === 'application/wasm' &&
       wasmBytes.byteLength > 1024,
     `status=${wasmResponse.status} type=${wasmResponse.headers.get('content-type')} size=${wasmBytes.byteLength}`,
   )
 
-  const statusResponse = await fetch(`${devBase}/__moonc/status`)
+  const statusResponse = await fetch(`${devBase}/__moonbit/status`)
   const status = await statusResponse.json()
   assert(
-    'D4 /__moonc/status 报告 ok=true / backend=wasm-gc',
+    'D4 /__moonbit/status 报告 ok=true / backend=wasm-gc',
     status.ok === true && status.backend === 'wasm-gc' && status.errors === 0,
     JSON.stringify(status),
   )

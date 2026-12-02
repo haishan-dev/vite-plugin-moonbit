@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { mooncError, type NormalizedOptions } from './options.js'
+import { moonbitError, type NormalizedOptions } from './options.js'
 import { MoonWorkspace, findMoonRoot, isInside, normalizePath } from './workspace.js'
 
 /** 一个已解析的 MoonBit 模块（moon.mod 所在目录）。 */
 export interface MoonModule {
-  /** moon.mod 中的 name，如 "itang/vite-moonc" */
+  /** moon.mod 中的 name，如 "itang/vite-moonbit" */
   name: string
   /** 模块根绝对路径 */
   root: string
@@ -47,14 +47,14 @@ function readMoonbitDependencies(root: string): Map<string, string> {
   try {
     pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch (error) {
-    throw mooncError(
+    throw moonbitError(
       `Failed to parse ${normalizePath(file)}: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   const deps = (pkg as { moonbit?: { dependencies?: unknown } })?.moonbit?.dependencies
   if (deps === undefined) return new Map()
   if (!deps || typeof deps !== 'object' || Array.isArray(deps)) {
-    throw mooncError('package.json "moonbit.dependencies" must be an object of the form { "<module>": "<spec>" }')
+    throw moonbitError('package.json "moonbit.dependencies" must be an object of the form { "<module>": "<spec>" }')
   }
   return new Map(Object.entries(deps as Record<string, string>))
 }
@@ -84,18 +84,18 @@ export class MoonProject {
 
     for (const [name, spec] of readMoonbitDependencies(this.viteRoot)) {
       if (typeof spec !== 'string') {
-        throw mooncError(`package.json moonbit.dependencies["${name}"] must be a string`)
+        throw moonbitError(`package.json moonbit.dependencies["${name}"] must be a string`)
       }
       const local = resolveLocalSpec(spec)
       if (local === null) {
-        throw mooncError(
+        throw moonbitError(
           `moonbit.dependencies["${name}"] = "${spec}" only supports local paths (local:<path> / file:<path> / relative path). ` +
             'Declare mooncakes dependencies in moon.mod and expose them to JS through a foreign_library wrapper package',
         )
       }
       const depRoot = path.isAbsolute(local) ? local : path.resolve(this.viteRoot, local)
       if (!fs.existsSync(depRoot)) {
-        throw mooncError(`moonbit.dependencies["${name}"] points to a path that does not exist: ${normalizePath(depRoot)}`)
+        throw moonbitError(`moonbit.dependencies["${name}"] points to a path that does not exist: ${normalizePath(depRoot)}`)
       }
       this.register(name, depRoot, `package.json moonbit.dependencies["${name}"] = "${spec}"`)
     }
@@ -123,14 +123,14 @@ export class MoonProject {
     const modules = [...this.modules].sort((a, b) => b.name.length - a.name.length)
     for (const module of modules) {
       if (bare === module.name) {
-        throw mooncError(
+        throw moonbitError(
           `Import a concrete package under module "${module.name}", e.g. "${module.name}/<pkg>"`,
         )
       }
       if (!bare.startsWith(`${module.name}/`)) continue
       const pkgPath = bare.slice(module.name.length + 1).replace(/\/+$/, '')
       if (!pkgPath) {
-        throw mooncError(
+        throw moonbitError(
           `Import a concrete package under module "${module.name}", e.g. "${module.name}/<pkg>"`,
         )
       }
@@ -182,7 +182,7 @@ export class MoonProject {
     const existing = this.byName.get(name)
     if (existing) {
       if (path.resolve(existing.root) !== path.resolve(root)) {
-        throw mooncError(
+        throw moonbitError(
           `MoonBit module "${name}" is declared in two different directories: ${normalizePath(existing.root)} and ${normalizePath(root)}`,
         )
       }
@@ -190,7 +190,7 @@ export class MoonProject {
     }
     const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: root })
     if (workspace.moduleName !== name) {
-      throw mooncError(
+      throw moonbitError(
         `${source} declares the name "${name}", but the matching moon.mod has name "${workspace.moduleName}"; they must be identical`,
       )
     }
@@ -210,7 +210,7 @@ export class MoonProject {
       module.workspace.packageMeta(pkgPath)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw mooncError(`Package "${pkgPath}" not found in module "${module.name}": ${message}`)
+      throw moonbitError(`Package "${pkgPath}" not found in module "${module.name}": ${message}`)
     }
   }
 }

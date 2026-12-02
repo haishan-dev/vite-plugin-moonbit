@@ -233,7 +233,7 @@ function unionWrap(type: string): string {
 }
 
 export interface DtsEntryBase {
-  /** moon.mod 的 name，如 "itang/vite-moonc" */
+  /** moon.mod 的 name，如 "itang/vite-moonbit" */
   moduleName: string
   /** 相对模块根的包路径 */
   pkgPath: string

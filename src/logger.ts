@@ -5,7 +5,7 @@ export const PREFIX = '[vite-plugin-moonbit]'
 
 export type LogLevel = 'silent' | 'info' | 'debug'
 
-export interface MooncLogger {
+export interface MoonBitLogger {
   info(message: string): void
   debug(message: string): void
   warn(message: string): void
@@ -13,7 +13,7 @@ export interface MooncLogger {
 }
 
 /** 统一前缀的日志器；dev/build 均可复用，silent 时只保留 error。 */
-export function createLogger(level: LogLevel, viteLogger?: ViteLogger): MooncLogger {
+export function createLogger(level: LogLevel, viteLogger?: ViteLogger): MoonBitLogger {
   const info = (message: string) => {
     if (level === 'silent') return
     if (viteLogger) viteLogger.info(`${PREFIX} ${message}`)

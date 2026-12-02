@@ -4,7 +4,7 @@ A Vite plugin that brings MoonBit into the normal Vite workflow: import MoonBit 
 
 Supported backends: `js` (default) and `wasm-gc`. The linear-memory `wasm` backend is planned for P2 and is not implemented yet.
 
-Design document (Chinese): [docs/vite-plugin-moonc-design.md](docs/vite-plugin-moonc-design.md)
+Design document (Chinese): [docs/vite-plugin-moonbit-design.md](docs/vite-plugin-moonbit-design.md)
 
 中文文档：[README_zh.md](README_zh.md)
 
@@ -27,11 +27,11 @@ npm i -D @haishan-dev/vite-plugin-moonbit
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
-import moonc from '@haishan-dev/vite-plugin-moonbit'
+import moonbit from '@haishan-dev/vite-plugin-moonbit'
 
 export default defineConfig({
   // Defaults to the "js" backend; pass { backend: 'wasm-gc' } when needed.
-  plugins: [moonc()],
+  plugins: [moonbit()],
 })
 ```
 
@@ -62,13 +62,13 @@ Notes:
 
 - When a declared MoonBit package is imported, the plugin runs `moon build --target <backend>` and records the artifact paths from `--output-json`.
 - `js`: the virtual module re-exports the compiled `.js`, so Vite bundles it like ordinary code.
-- `wasm-gc`: the virtual module contains a loader. In dev the `.wasm` is served from `/__moonc/wasm/...`; in build it is emitted as a hashed asset.
+- `wasm-gc`: the virtual module contains a loader. In dev the `.wasm` is served from `/__moonbit/wasm/...`; in build it is emitted as a hashed asset.
 - Type declarations are written to `moonbit-env.d.ts` (configurable). The `js` backend reuses MoonBit's official `.d.ts`; `wasm-gc` is generated from the package `.mbti`.
 
 ## Configuration
 
 ```ts
-moonc({
+moonbit({
   backend: 'js',
   profile: { dev: 'debug', build: 'release' },
   types: { outFile: 'src/moonbit-env.d.ts' },
@@ -101,7 +101,7 @@ One build produces one backend.
 | `js` (default) | Plain JS, no `.wasm` | Everywhere, including Node/SSR |
 | `wasm-gc` | `.wasm` + loader | Browsers with JS String Builtins |
 
-Select the backend through the plugin option. The example project additionally maps `vite --mode js|wasm-gc` to the option and honors `MOONC_BACKEND`; that mapping lives in the example's `vite.config.ts`, not in the plugin.
+Select the backend through the plugin option. The example project maps `vite --mode js|wasm-gc` to the option; that mapping lives in the example's `vite.config.ts`, not in the plugin.
 
 ## Hot updates
 
@@ -112,7 +112,7 @@ Select the backend through the plugin option. The example project additionally m
 ## CLI
 
 ```bash
-npx moonc-vite test [--root <dir>] [args...]
+npx moonbit-vite test [--root <dir>] [args...]
 ```
 
 Runs `moon test` in the nearest `moon.mod` directory and forwards the remaining arguments.

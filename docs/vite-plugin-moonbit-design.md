@@ -59,7 +59,7 @@ vite-moonc/                        # 仓库根 = npm 包 vite-plugin-moonc（插
 ├─ tsconfig.json / tsconfig.build.json
 ├─ src/                            # 插件源码（index/options/workspace/moon-cli/scheduler/virtual/dts/logger）
 ├─ dist/                           # tsc 产物（git 忽略）
-├─ docs/vite-plugin-moonc-design.md
+├─ docs/vite-plugin-moonbit-design.md
 └─ examples/
    ├─ moonbit/                     # MoonBit 模块根（原仓库根内容整体下移）
    │  ├─ moon.mod                  # name = "itang/vite-moonc"，source = "."，依赖 moonbitlang/x

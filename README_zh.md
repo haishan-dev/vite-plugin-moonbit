@@ -4,7 +4,7 @@
 
 支持的后端：`js`（默认）与 `wasm-gc`；线性内存 `wasm` 为 P2 规划项，本版本未实现。
 
-设计文档：[docs/vite-plugin-moonc-design.md](docs/vite-plugin-moonc-design.md)
+设计文档：[docs/vite-plugin-moonbit-design.md](docs/vite-plugin-moonbit-design.md)
 
 English: [README.md](README.md)
 
@@ -27,11 +27,11 @@ npm i -D @haishan-dev/vite-plugin-moonbit
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite'
-import moonc from '@haishan-dev/vite-plugin-moonbit'
+import moonbit from '@haishan-dev/vite-plugin-moonbit'
 
 export default defineConfig({
   // 默认 js 后端；需要 wasm 时传 { backend: 'wasm-gc' }
-  plugins: [moonc()],
+  plugins: [moonbit()],
 })
 ```
 
@@ -62,13 +62,13 @@ import { hello } from 'itang/hello_lib/hello_mbt'
 
 - import 到已声明的 MoonBit 包时，插件执行 `moon build --target <backend>`，并通过 `--output-json` 记录产物路径。
 - `js`：虚拟模块直接 re-export 编译后的 `.js`，交给 Vite 正常打包。
-- `wasm-gc`：虚拟模块包含加载器；dev 下 `.wasm` 由 `/__moonc/wasm/...` 提供，build 时输出为哈希命名的资源。
+- `wasm-gc`：虚拟模块包含加载器；dev 下 `.wasm` 由 `/__moonbit/wasm/...` 提供，build 时输出为哈希命名的资源。
 - 类型声明写入 `moonbit-env.d.ts`（可配置）。`js` 后端复用 MoonBit 官方 `.d.ts`；`wasm-gc` 由包的 `.mbti` 生成。
 
 ## 配置
 
 ```ts
-moonc({
+moonbit({
   backend: 'js',
   profile: { dev: 'debug', build: 'release' },
   types: { outFile: 'src/moonbit-env.d.ts' },
@@ -101,7 +101,7 @@ moonc({
 | `js`（默认） | 纯 JS，无 `.wasm` | 所有环境，含 Node/SSR |
 | `wasm-gc` | `.wasm` + 加载器 | 支持 JS String Builtins 的浏览器 |
 
-后端通过插件选项选择。示例工程额外把 `vite --mode js|wasm-gc` 映射为插件选项，并支持 `MOONC_BACKEND`；这套映射写在示例的 `vite.config.ts` 里，不属于插件本身。
+后端通过插件选项选择。示例工程把 `vite --mode js|wasm-gc` 映射为插件选项；这套映射写在示例的 `vite.config.ts` 里，不属于插件本身。
 
 ## 热更新
 
@@ -112,7 +112,7 @@ moonc({
 ## CLI
 
 ```bash
-npx moonc-vite test [--root <dir>] [args...]
+npx moonbit-vite test [--root <dir>] [args...]
 ```
 
 在最近的 `moon.mod` 目录执行 `moon test`，其余参数原样转发。

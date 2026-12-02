@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const USAGE = `Usage:
-  moonc-vite test [--root <dir>] [moon test args...]
+  moonbit-vite test [--root <dir>] [moon test args...]
 
 Description:
   test  Run moon test in the nearest directory containing moon.mod; all other args are forwarded as-is.`

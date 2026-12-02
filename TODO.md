@@ -17,9 +17,9 @@
 - 变化判断采用「重建前后产物 hash 对比」；同一模块并发 `hotUpdate` 共享一次重建，避免空构建覆盖变化结果。
 - 实测：修改 `hello.mbt` 后发出 `js-update /src/App.tsx`；无 HMR 边界时由 Vite 回退刷新。
 
-### `moonc-vite test`
+### `moonbit-vite test`
 
-- `moonc-vite test [--root <dir>] [args...]` 在最近的 `moon.mod` 执行 `moon test` 并转发参数。
+- `moonbit-vite test [--root <dir>] [args...]` 在最近的 `moon.mod` 执行 `moon test` 并转发参数。
 
 ---
 
@@ -39,15 +39,15 @@
 - [ ] 默认关闭，不增加常规构建负担
 - [ ] 文档说明复杂类型的边界与代价
 
-### 2. `moonc-vite dts` CLI
+### 2. `moonbit-vite dts` CLI
 
 **背景**：`js` 声明需要等 `moon build` 产出，`tsc` / IDE / CI 在 Vite 启动前拿不到类型。
 
-**方向**：新增 `moonc-vite dts [--root <dir>] [--out-file <path>]`，语义是「执行一次 js 构建 + 收集声明」，复用插件内的 `writeTypes` 逻辑。
+**方向**：新增 `moonbit-vite dts [--root <dir>] [--out-file <path>]`，语义是「执行一次 js 构建 + 收集声明」，复用插件内的 `writeTypes` 逻辑。
 
 **验收**
 
-- [ ] 全新 clone 后不启动 Vite，执行 `moonc-vite dts` 即可通过 `tsc --noEmit`
+- [ ] 全新 clone 后不启动 Vite，执行 `moonbit-vite dts` 即可通过 `tsc --noEmit`
 - [ ] CLI 与插件生成的声明完全一致
 - [ ] 示例提供 `npm run dts`
 
@@ -103,7 +103,7 @@
 
 - 错误 overlay 中给出可点击的 `file:line:col`。
 - 启动时校验 `moon` 版本、目标支持、`supported_targets`。
-- 增加 `moonc-vite doctor`，输出工具链与模块状态。
+- 增加 `moonbit-vite doctor`，输出工具链与模块状态。
 
 ### 5. Vitest 集成
 
@@ -129,5 +129,5 @@ Node 不支持 js-string builtins，短期内不可行；`js` 后端已覆盖该
 - 自动为任意 MoonBit 包生成 wrapper：ABI 与类型映射不可控，手写 `foreign_library` 更可靠。
 - js 后端直接 import 普通包或省略 `#export_name`：MoonBit 0.1.20261126 的 js 产物只导出带 `#export_name` 的函数，普通 `library` 包不产出独立 `.js`（实测只有 `.core` / `.mi`）。插件侧放开校验只会把「导出不存在」推迟到运行时，因此保留 `foreign_library + #export_name` 约束。
 - 插件内解析源码生成类型声明：已由官方 `.d.ts` 取代，不再走回头路。
-- 插件内建 `MOONC_BACKEND` 环境变量：与 Vite `--mode` 语义重叠。
+- 插件内建后端环境变量（如 `MOONBIT_BACKEND`）：与 Vite `--mode` 语义重叠。
 - 包管理器的 MoonBit 测试 transformer：维护两套生命周期，收益低。

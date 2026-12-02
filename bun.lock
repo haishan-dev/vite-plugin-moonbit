@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "vite-moonc",
+      "name": "@haishan-dev/vite-plugin-moonbit",
       "devDependencies": {
         "@types/node": "^22.10.0",
         "typescript": "7.1.0-beta",
@@ -32,7 +32,7 @@
     },
   },
   "packages": {
-    "@haishan-dev/vite-plugin-moonbit": ["vite-moonc@root:", {}],
+    "@haishan-dev/vite-plugin-moonbit": ["@haishan-dev/vite-plugin-moonbit@root:", {}],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "https://registry.npmmirror.com/@oxc-project/types/-/types-0.160.0.tgz", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 

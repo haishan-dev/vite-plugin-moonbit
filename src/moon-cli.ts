@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { MoonDiagnostic } from './logger.js'
-import { mooncError, type MooncBackend, type MooncProfile } from './options.js'
+import { moonbitError, type MoonBitBackend, type MoonBitProfile } from './options.js'
 
 export interface MoonArtifact {
   package: string
@@ -12,16 +12,16 @@ export interface MoonArtifact {
 
 export interface MoonBuildRequest {
   moonRoot: string
-  backend: MooncBackend
-  profile: MooncProfile
+  backend: MoonBitBackend
+  profile: MoonBitProfile
   packages: string[]
   targetDir?: string
 }
 
 export interface MoonBuildResult {
   ok: boolean
-  backend: MooncBackend
-  profile: MooncProfile
+  backend: MoonBitBackend
+  profile: MoonBitProfile
   artifacts: MoonArtifact[]
   diagnostics: MoonDiagnostic[]
   durationMs: number
@@ -39,7 +39,7 @@ export interface MoonCLIOptions {
 
 const EXPECTED_MOON_VERSION = '0.1.20261126'
 
-export function targetForBackend(backend: MooncBackend): string {
+export function targetForBackend(backend: MoonBitBackend): string {
   switch (backend) {
     case 'js':
       return 'js'
@@ -170,7 +170,7 @@ export class MoonCLI {
         settled = true
         child.kill()
         reject(
-          mooncError(
+          moonbitError(
             `moon build timed out after ${this.opts.timeout}ms; adjust options.timeout. Command: ${this.opts.moonBin} ${args.join(' ')}`,
           ),
         )
@@ -202,7 +202,7 @@ export class MoonCLI {
   private binError(error: unknown): Error {
     const code = (error as NodeJS.ErrnoException | undefined)?.code
     if (code === 'ENOENT') {
-      return mooncError(
+      return moonbitError(
         `Could not find the moon executable; install the MoonBit toolchain or set options.moonBin (current: ${this.opts.moonBin})`,
       )
     }

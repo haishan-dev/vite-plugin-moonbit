@@ -2,16 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { EnvironmentModuleNode, Plugin, ResolvedConfig, ViteDevServer } from 'vite'
 import {
-  mooncError,
+  moonbitError,
   normalizeOptions,
-  type MooncBackend,
-  type MooncOptions,
-  type MooncProfile,
+  type MoonBitBackend,
+  type MoonBitOptions,
+  type MoonBitProfile,
 } from './options.js'
 import { isInside, normalizePath } from './workspace.js'
 import { MoonCLI, type MoonBuildResult } from './moon-cli.js'
 import { BuildScheduler } from './scheduler.js'
-import { createLogger, formatBuildFailure, type MooncLogger } from './logger.js'
+import { createLogger, formatBuildFailure, type MoonBitLogger } from './logger.js'
 import { analyzePackage, emitDts, writeDts, type DtsEntry } from './dts.js'
 import { MoonProject, splitSpecifier, type MoonModule } from './project.js'
 import {
@@ -29,21 +29,21 @@ import {
 } from './virtual.js'
 
 export type {
-  MooncBackend,
-  MooncOptions,
-  MooncProfile,
-  MooncWasmOptions,
+  MoonBitBackend,
+  MoonBitOptions,
+  MoonBitProfile,
+  MoonBitWasmOptions,
 } from './options.js'
 
 const NAME = 'vite-plugin-moonbit'
 
-export default function moonc(rawOptions?: MooncOptions): Plugin {
+export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   const options = normalizeOptions(rawOptions)
 
   let config: ResolvedConfig
   let project: MoonProject
   let cli: MoonCLI
-  let log: MooncLogger = createLogger('info')
+  let log: MoonBitLogger = createLogger('info')
   let devServer: ViteDevServer | undefined
   let moonRootForConfigAllow: string | undefined
 
@@ -58,7 +58,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
   /** 同一模块的并发 hotUpdate 共享一次重建，避免后一次空构建覆盖变化结果 */
   const hotUpdateTasks = new Map<string, Promise<string[]>>()
 
-  const profileFor = (): MooncProfile =>
+  const profileFor = (): MoonBitProfile =>
     config.command === 'build' ? options.profile.build : options.profile.dev
 
   function schedulerFor(module: MoonModule): BuildScheduler {
@@ -87,11 +87,11 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
     return scheduler
   }
 
-  function resolveBackend(envName: string): MooncBackend {
+  function resolveBackend(envName: string): MoonBitBackend {
     if (options.backend === 'auto') return envName === 'ssr' ? 'js' : 'wasm-gc'
     if (envName === 'ssr') {
       if (options.ssr === 'error' && options.backend === 'wasm-gc') {
-        throw mooncError(
+        throw moonbitError(
           'The wasm-gc backend cannot be used in SSR environments (Node does not support js-string builtins); set ssr: "js" or backend: "auto"',
         )
       }
@@ -104,7 +104,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
     return ctxEnvironment?.name ?? 'client'
   }
 
-  function validateOnce(module: MoonModule, pkgPath: string, backend: MooncBackend): void {
+  function validateOnce(module: MoonModule, pkgPath: string, backend: MoonBitBackend): void {
     const key = `${module.name}/${pkgPath}|${backend}`
     if (validated.has(key)) return
     validated.add(key)
@@ -128,7 +128,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
       : path.join(config.root, 'moonbit-env.d.ts')
   }
 
-  function typeBackend(): MooncBackend {
+  function typeBackend(): MoonBitBackend {
     return resolveBackend('client')
   }
 
@@ -330,7 +330,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
     if (!query) return internalApiId(module.name, pkgPath)
     if (query === 'url') return internalUrlId(module.name, pkgPath)
     if (query === 'raw') return internalRawId(module.name, pkgPath)
-    throw mooncError(
+    throw moonbitError(
       `Unsupported query "?${query}" (package "${module.name}/${pkgPath}", only ?url / ?raw are supported)`,
     )
   }
@@ -347,7 +347,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
     ): void => {
       const rawUrl = req.url ?? '/'
       const pathname = new URL(rawUrl, 'http://localhost').pathname
-      const normalized = pathname.replace(/^\/__moonc/, '') || '/'
+      const normalized = pathname.replace(/^\/__moonbit/, '') || '/'
 
       if (normalized === '/status') {
         const body = JSON.stringify(aggregateStatus(), null, 2)
@@ -505,7 +505,7 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
 
     configureServer(server) {
       devServer = server
-      server.middlewares.use('/__moonc', createMiddleware())
+      server.middlewares.use('/__moonbit', createMiddleware())
       if (options.watch !== false) attachWatcher(server)
     },
 
@@ -520,15 +520,15 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
         const artifact = parseArtifactPublicId(bare)
         if (artifact) {
           const module = project.getModule(artifact.moduleName)
-          if (!module) throw mooncError(`Unknown MoonBit module "${artifact.moduleName}"`)
+          if (!module) throw moonbitError(`Unknown MoonBit module "${artifact.moduleName}"`)
           const result = await ensurePackage(envName, module, artifact.pkgPath)
           if (!result.ok) {
-            throw mooncError(formatBuildFailure(result, moduleBaseDirs()))
+            throw moonbitError(formatBuildFailure(result, moduleBaseDirs()))
           }
           const backend = resolveBackend(envName)
           const record = schedulerFor(module).getArtifact(artifact.pkgPath, backend)
           if (!record) {
-            throw mooncError(
+            throw moonbitError(
               `No ${backend} artifact found for package "${artifact.moduleName}/${artifact.pkgPath}"`,
             )
           }
@@ -571,14 +571,14 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
 
       const result = await ensurePackage(envName, module, pkgPath)
       if (!result.ok) {
-        throw mooncError(formatBuildFailure(result, moduleBaseDirs()))
+        throw moonbitError(formatBuildFailure(result, moduleBaseDirs()))
       }
       writeTypes()
       const backend = resolveBackend(envName)
       const scheduler = schedulerFor(module)
       const artifact = scheduler.getArtifact(pkgPath, backend)
       if (!artifact) {
-        throw mooncError(
+        throw moonbitError(
           `No ${backend} artifact found for package "${module.name}/${pkgPath}"; make sure moon build succeeds and the package uses pkgtype(kind: "foreign_library")`,
         )
       }
@@ -665,8 +665,8 @@ export default function moonc(rawOptions?: MooncOptions): Plugin {
       }
       ;(this as unknown as { emitFile: (file: Record<string, unknown>) => string }).emitFile({
         type: 'asset',
-        fileName: 'moonc-manifest.json',
-        name: 'moonc-manifest.json',
+        fileName: 'moonbit-manifest.json',
+        name: 'moonbit-manifest.json',
         source: `${JSON.stringify(manifest, null, 2)}\n`,
       })
 

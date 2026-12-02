@@ -1,12 +1,12 @@
 import fs from 'node:fs'
 import type { PackageMeta } from './workspace.js'
 import type { ArtifactRecord } from './scheduler.js'
-import type { MooncBackend, NormalizedOptions } from './options.js'
-import { mooncError } from './options.js'
+import type { MoonBitBackend, NormalizedOptions } from './options.js'
+import { moonbitError } from './options.js'
 import { isJsIdentifier, type PackageApi } from './dts.js'
 
 export const PUBLIC_ARTIFACT_PREFIX = 'virtual:moonbit-artifact/'
-export const INTERNAL_PREFIX = '\0moonc:'
+export const INTERNAL_PREFIX = '\0moonbit:'
 
 export type InternalKind = 'api' | 'url' | 'raw' | 'env'
 
@@ -100,7 +100,7 @@ export function renderApiModule(ctx: RenderContext): string {
     ].join('\n')
   }
   if (backend === 'wasm') {
-    throw mooncError(
+    throw moonbitError(
       `Package "${ctx.moduleName}/${ctx.meta.path}" uses wasm (linear-memory backend): this backend is planned for P2 and is not implemented in this version`,
     )
   }
@@ -109,7 +109,7 @@ export function renderApiModule(ctx: RenderContext): string {
 
 export function renderUrlModule(ctx: RenderContext): string {
   if (ctx.artifact.backend !== 'wasm-gc') {
-    throw mooncError(
+    throw moonbitError(
       `"${ctx.moduleName}/${ctx.meta.path}?url" is only available for the wasm-gc backend (current: ${ctx.artifact.backend})`,
     )
   }
@@ -125,7 +125,7 @@ export function renderRawModule(ctx: RenderContext): string {
 }
 
 export function renderEnvModule(info: {
-  backend: MooncBackend
+  backend: MoonBitBackend
   profile: string
   packages: string[]
   hashes: Record<string, string>
@@ -138,7 +138,7 @@ function sanitizeName(value: string): string {
 }
 
 function wasmFileName(ctx: RenderContext): string {
-  return `moonc-${sanitizeName(ctx.moduleName)}-${ctx.meta.artifactName}-${ctx.hash}.wasm`
+  return `moonbit-${sanitizeName(ctx.moduleName)}-${ctx.meta.artifactName}-${ctx.hash}.wasm`
 }
 
 function encodeWasmKey(moduleName: string, pkgPath: string): string {
@@ -148,7 +148,7 @@ function encodeWasmKey(moduleName: string, pkgPath: string): string {
 function devWasmUrl(moduleName: string, pkgPath: string, hash: string, base: string): string {
   const encoded = encodeWasmKey(moduleName, pkgPath)
   const prefix = base && base !== '/' ? `/${base.replace(/^\/+|\/+$/g, '')}` : ''
-  return `${prefix}/__moonc/wasm/${encoded}.wasm?v=${hash || '0'}`
+  return `${prefix}/__moonbit/wasm/${encoded}.wasm?v=${hash || '0'}`
 }
 
 /** dev 用中间件 URL；build 用 emitFile + ROLLUP_FILE_URL（§6.5）。 */

@@ -1,7 +1,7 @@
 ///|
 #export_name("hello")
 pub fn hello(name : String) -> String {
-  "Hello, 世界 \{name} from vite-moonc!"
+  "Hello, 世界 \{name} from vite-moonbit!"
 }
 
 ///|

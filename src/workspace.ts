@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { mooncError } from './options.js'
+import { moonbitError } from './options.js'
 
 export function normalizePath(p: string): string {
   return p.replace(/\\/g, '/')
@@ -18,7 +18,7 @@ export function findMoonRoot(start: string): string {
     if (fs.existsSync(path.join(dir, 'moon.mod'))) return dir
     const parent = path.dirname(dir)
     if (parent === dir) {
-      throw mooncError(
+      throw moonbitError(
         `Could not find moon.mod in ${normalizePath(path.resolve(start))} or any parent directory; set projectRoot if the project is in a subdirectory`,
       )
     }
@@ -95,11 +95,11 @@ export class MoonWorkspace {
     if (!fs.existsSync(dir) || !fs.existsSync(moonPkgFile)) {
       const legacy = path.join(dir, 'moon.pkg.json')
       if (fs.existsSync(legacy)) {
-        throw mooncError(
+        throw moonbitError(
           `Found legacy moon.pkg.json (package "${pkgPath}"); run "moon -C ${normalizePath(this.moonRoot)} fmt" to migrate first`,
         )
       }
-      throw mooncError(`Package "${pkgPath}" does not exist or is missing moon.pkg (relative to ${normalizePath(this.moonRoot)})`)
+      throw moonbitError(`Package "${pkgPath}" does not exist or is missing moon.pkg (relative to ${normalizePath(this.moonRoot)})`)
     }
 
     const mtimeMs = fs.statSync(moonPkgFile).mtimeMs
@@ -129,12 +129,12 @@ export class MoonWorkspace {
     const meta = this.packageMeta(pkgPath)
     const warnings: string[] = []
     if (meta.kind === 'library') {
-      throw mooncError(
+      throw moonbitError(
         `Package "${pkgPath}" is a library and cannot produce a standalone artifact; use pkgtype(kind: "foreign_library") instead`,
       )
     }
     if (meta.kind === 'executable') {
-      throw mooncError(
+      throw moonbitError(
         `Package "${pkgPath}" is an executable; its output contains main and Node built-ins and cannot run in the browser. Create a foreign_library wrapper package`,
       )
     }

@@ -25,7 +25,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "moonc-vite": "./dist/cli.js"
+    "moonbit-vite": "./dist/cli.js"
   },
   "exports": {
     ".": {

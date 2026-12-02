@@ -1,19 +1,19 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
-import type { MooncLogger } from './logger.js'
+import type { MoonBitLogger } from './logger.js'
 import type { MoonCLI, MoonBuildResult } from './moon-cli.js'
-import type { MooncBackend, MooncProfile, NormalizedOptions } from './options.js'
+import type { MoonBitBackend, MoonBitProfile, NormalizedOptions } from './options.js'
 import type { MoonWorkspace } from './workspace.js'
 
 export interface BuildTarget {
-  backend: MooncBackend
-  profile: MooncProfile
+  backend: MoonBitBackend
+  profile: MoonBitProfile
   packages: string[]
 }
 
 export interface BuildEventInfo {
-  backend: MooncBackend
-  profile: MooncProfile
+  backend: MoonBitBackend
+  profile: MoonBitProfile
   packages: string[]
   /** 产物内容 hash 是否变化（首次构建为 true） */
   changed: boolean
@@ -22,16 +22,16 @@ export interface BuildEventInfo {
 
 export interface ArtifactRecord {
   pkgPath: string
-  backend: MooncBackend
-  profile: MooncProfile
+  backend: MoonBitBackend
+  profile: MoonBitProfile
   path: string
   hash: string
 }
 
-export interface MooncStatus {
+export interface MoonBitStatus {
   ok: boolean
-  backend: MooncBackend | null
-  profile: MooncProfile | null
+  backend: MoonBitBackend | null
+  profile: MoonBitProfile | null
   lastBuildAt: number | null
   errors: number
 }
@@ -50,8 +50,8 @@ export class BuildScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
   private lastBuildAt: number | null = null
-  private lastBackend: MooncBackend | null = null
-  private lastProfile: MooncProfile | null = null
+  private lastBackend: MoonBitBackend | null = null
+  private lastProfile: MoonBitProfile | null = null
   private errorCount = 0
   private lastError: MoonBuildResult | null = null
   /** 上一轮构建是否失败：失败后恢复成功必须视为产物变化，否则错误遮罩不会消失（AC-8） */
@@ -65,13 +65,13 @@ export class BuildScheduler {
       cli: MoonCLI
       ws: MoonWorkspace
       options: NormalizedOptions
-      log: MooncLogger
+      log: MoonBitLogger
     },
   ) {}
 
   ensure(
-    backend: MooncBackend,
-    profile: MooncProfile,
+    backend: MoonBitBackend,
+    profile: MoonBitProfile,
     packages: string[],
   ): Promise<MoonBuildResult> {
     const pkgs = [...packages].sort()
@@ -126,15 +126,15 @@ export class BuildScheduler {
   }
 
   /** 只返回指定后端的产物，避免跨后端串用（如把 js 产物当 wasm 返回）。 */
-  getArtifact(pkgPath: string, backend: MooncBackend): ArtifactRecord | undefined {
+  getArtifact(pkgPath: string, backend: MoonBitBackend): ArtifactRecord | undefined {
     return this.artifacts.get(`${backend}|${pkgPath}`)
   }
 
-  getHash(pkgPath: string, backend: MooncBackend): string | undefined {
+  getHash(pkgPath: string, backend: MoonBitBackend): string | undefined {
     return this.hashes.get(`${backend}|${pkgPath}`)
   }
 
-  status(): MooncStatus {
+  status(): MoonBitStatus {
     return {
       ok: this.errorCount === 0 && this.lastBuildAt !== null,
       backend: this.lastBackend,
@@ -156,14 +156,14 @@ export class BuildScheduler {
     }
   }
 
-  private keyOf(backend: MooncBackend, profile: MooncProfile, packages: string[]): string {
+  private keyOf(backend: MoonBitBackend, profile: MoonBitProfile, packages: string[]): string {
     return `${backend}|${profile}|${packages.join(',')}`
   }
 
   private async doBuild(
     key: string,
-    backend: MooncBackend,
-    profile: MooncProfile,
+    backend: MoonBitBackend,
+    profile: MoonBitProfile,
     packages: string[],
   ): Promise<MoonBuildResult> {
     if (this.disposed) throw new Error('[vite-plugin-moonbit] scheduler has been disposed')
