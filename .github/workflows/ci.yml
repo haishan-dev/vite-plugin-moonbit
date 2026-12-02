@@ -53,6 +53,20 @@ jobs:
       - name: Verify toolchain
         run: moon version
 
+      - name: Update MoonBit registry index
+        shell: bash
+        run: |
+          # A fresh runner has an empty index, and moon only refreshes it on demand
+          # (`moon build` otherwise fails with "module was not found in the registry").
+          for attempt in 1 2 3; do
+            if moon update; then
+              exit 0
+            fi
+            echo "moon update failed (attempt $attempt), retrying in 5s..."
+            sleep 5
+          done
+          exit 1
+
       - run: npm ci
 
       - run: npm run typecheck
