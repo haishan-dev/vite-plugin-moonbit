@@ -6,6 +6,8 @@
 
 设计文档：[docs/vite-plugin-moonbit-design.md](docs/vite-plugin-moonbit-design.md)
 
+踩坑记录：[docs/windows-mooncakes-rename-race.md](docs/windows-mooncakes-rename-race.md)
+
 English: [README.md](README.md)
 
 ## 前置要求

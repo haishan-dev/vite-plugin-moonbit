@@ -35,9 +35,54 @@ export interface MoonCLIOptions {
   extraArgs: string[]
   timeout: number
   debug: (message: string) => void
+  warn: (message: string) => void
 }
 
 const EXPECTED_MOON_VERSION = '0.1.20261126'
+
+/**
+ * Retry schedule for a build that failed while installing dependencies (i.e. before compiling).
+ *
+ * moon installs a package by extracting it into a staging directory (`.mooncakes/.source-*`) and then
+ * renaming that directory into place. On Windows, `MoveFileExW` reports ERROR_ACCESS_DENIED while any
+ * file inside the staging tree is open — even with full sharing — so a process that momentarily reads
+ * the freshly extracted files (scanner, indexer, another watcher) can make the install fail. Vite's
+ * own watcher is kept out of `.mooncakes` and `_build` (see `server.watch.ignored` in index.ts);
+ * this retry is a backstop for every other process.
+ */
+const INSTALL_RETRY_DELAYS_MS = [500, 1500, 3000]
+
+/**
+ * Only file-lock/access races are retried. Network, version and configuration failures fail fast:
+ * moon reports those without an `os error` code.
+ */
+const TRANSIENT_INSTALL_FAILURES: RegExp[] = [
+  /os error (5|32|145)\b/i,
+  /\baccess is denied\b/i,
+  /being used by another process/i,
+  /拒绝访问/,
+  /另一个程序正在使用此文件/,
+]
+
+/** A retry is only worthwhile for an I/O race before compilation (no structured diagnostics). */
+function isTransientInstallFailure(result: MoonBuildResult): boolean {
+  if (result.ok) return false
+  if (result.diagnostics.some((diagnostic) => diagnostic.level === 'error')) return false
+  return TRANSIENT_INSTALL_FAILURES.some((pattern) => pattern.test(result.stderr))
+}
+
+function summarizeFailure(result: MoonBuildResult): string {
+  const lines = result.stderr
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const last = lines[lines.length - 1] ?? 'moon build failed'
+  return last.length > 160 ? `${last.slice(0, 157)}...` : last
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 export function targetForBackend(backend: MoonBitBackend): string {
   switch (backend) {
@@ -55,6 +100,21 @@ export class MoonCLI {
   constructor(private readonly opts: MoonCLIOptions) {}
 
   async build(req: MoonBuildRequest): Promise<MoonBuildResult> {
+    const startedAt = Date.now()
+    const totalAttempts = INSTALL_RETRY_DELAYS_MS.length + 1
+    let result = await this.buildOnce(req, startedAt)
+    for (const [index, retryDelay] of INSTALL_RETRY_DELAYS_MS.entries()) {
+      if (!isTransientInstallFailure(result)) break
+      this.opts.warn(
+        `moon build could not install dependencies (${summarizeFailure(result)}); retrying in ${retryDelay}ms (attempt ${index + 2}/${totalAttempts})`,
+      )
+      await delay(retryDelay)
+      result = await this.buildOnce(req, startedAt)
+    }
+    return result
+  }
+
+  private async buildOnce(req: MoonBuildRequest, startedAt: number): Promise<MoonBuildResult> {
     const args = [
       'build',
       '--target',
@@ -66,7 +126,6 @@ export class MoonCLI {
       ...[...req.packages].sort(),
     ]
     const command = `${this.opts.moonBin} ${args.join(' ')}`
-    const startedAt = Date.now()
     const { code, stdout, stderr } = await this.spawnMoon(args, req.moonRoot)
     const artifacts: MoonArtifact[] = []
     const diagnostics: MoonDiagnostic[] = []

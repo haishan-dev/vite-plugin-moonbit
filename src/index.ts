@@ -473,7 +473,17 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
           }
         }
       }
-      return { server: { fs: { allow: merged } } }
+      // moon installs dependencies by extracting into `.mooncakes/.source-*` and then renaming that
+      // directory into place. On Windows that rename fails with ERROR_ACCESS_DENIED ("os error 5")
+      // while any handle inside the staging tree is open — including the fs.watch handles that
+      // chokidar (Vite's file watcher) attaches to the subdirectories that appear during extraction.
+      // `.mooncakes` and `_build` are generated and never served, so keep Vite from watching them.
+      return {
+        server: {
+          fs: { allow: merged },
+          watch: { ignored: ['**/.mooncakes/**', '**/_build/**'] },
+        },
+      }
     },
 
     configResolved(resolved) {
@@ -487,6 +497,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
         extraArgs: options.extraArgs,
         timeout: options.timeout,
         debug: (message) => log.debug(message),
+        warn: (message) => log.warn(message),
       })
 
       if (typeBackend() === 'wasm-gc') writeTypes()

@@ -1,6 +1,6 @@
 {
   "name": "@haishan-dev/vite-plugin-moonbit",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Vite plugin for MoonBit: import MoonBit packages in TS/JS, build to wasm-gc or js",
   "license": "MIT",
   "keywords": [

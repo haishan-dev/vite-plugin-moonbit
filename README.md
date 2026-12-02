@@ -6,6 +6,8 @@ Supported backends: `js` (default) and `wasm-gc`. The linear-memory `wasm` backe
 
 Design document (Chinese): [docs/vite-plugin-moonbit-design.md](docs/vite-plugin-moonbit-design.md)
 
+Known pitfall (Chinese): [docs/windows-mooncakes-rename-race.md](docs/windows-mooncakes-rename-race.md)
+
 中文文档：[README_zh.md](README_zh.md)
 
 ## Requirements
