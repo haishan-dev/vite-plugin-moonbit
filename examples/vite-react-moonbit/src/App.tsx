@@ -1,35 +1,98 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { moonbit } from './moonbit'
 
-const initialMarkdown = [
-  '# MoonBit Markdown',
-  '',
-  '这段 HTML 由 **MoonBit** 在 **wasm-gc** 中实时渲染。',
-  '',
-  '## 支持的特性',
-  '',
-  '- 标题、粗体与斜体',
-  '- 有序 / 无序列表',
-  '- 引用块',
-  '- 行内代码与代码块',
-  '',
-  '> 在左侧输入，右侧实时更新。',
-].join('\n')
+const messages = {
+  en: {
+    language: 'Language',
+    ageIncrement: 'age + 1',
+    sectionTitle: 'MoonBit Markdown Live Preview',
+    hint: 'MoonBit parses Markdown and generates HTML; React handles rendering and interaction.',
+    initialMarkdown: [
+      '# MoonBit Markdown',
+      '',
+      'This HTML is rendered by **MoonBit** running in **wasm-gc** in real time.',
+      '',
+      '## Features',
+      '',
+      '- Headings, bold and italic',
+      '- Ordered / unordered lists',
+      '- Blockquotes',
+      '- Inline code and code blocks',
+      '',
+      '> Type on the left, preview updates on the right.',
+    ].join('\n'),
+  },
+  zh: {
+    language: '语言',
+    ageIncrement: '年龄 + 1',
+    sectionTitle: 'MoonBit Markdown 实时渲染',
+    hint: 'MoonBit 负责 Markdown 解析与 HTML 生成，React 负责渲染与交互。',
+    initialMarkdown: [
+      '# MoonBit Markdown',
+      '',
+      '这段 HTML 由 **MoonBit** 在 **wasm-gc** 中实时渲染。',
+      '',
+      '## 支持的特性',
+      '',
+      '- 标题、粗体与斜体',
+      '- 有序 / 无序列表',
+      '- 引用块',
+      '- 行内代码与代码块',
+      '',
+      '> 在左侧输入，右侧实时更新。',
+    ].join('\n'),
+  },
+}
+
+type Lang = keyof typeof messages
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>('en')
   const [age, setAge] = useState(20)
-  const [markdown, setMarkdown] = useState(initialMarkdown)
+  const [markdown, setMarkdown] = useState(messages.en.initialMarkdown)
   const user = moonbit.createUser('itang', age)
   const html = useMemo(() => moonbit.render(markdown), [markdown])
+  const text = messages[lang]
+
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+  }, [lang])
+
+  const switchLang = (next: Lang) => {
+    if (next === lang) return
+    setLang(next)
+    setMarkdown(messages[next].initialMarkdown)
+  }
 
   return (
     <main>
+      <nav className="lang-switch" aria-label={text.language}>
+        <button
+          type="button"
+          className={lang === 'en' ? 'active' : undefined}
+          aria-pressed={lang === 'en'}
+          onClick={() => switchLang('en')}
+        >
+          English
+        </button>
+        <button
+          type="button"
+          className={lang === 'zh' ? 'active' : undefined}
+          aria-pressed={lang === 'zh'}
+          onClick={() => switchLang('zh')}
+        >
+          中文
+        </button>
+      </nav>
+
       <h1>{moonbit.hello(moonbit.get_name(user))}</h1>
       <p id="moonbit-output">age = {moonbit.get_age(user)}</p>
-      <button onClick={() => setAge((a) => a + 1)}>age + 1</button>
+      <button id="age-increment" onClick={() => setAge((a) => a + 1)}>
+        {text.ageIncrement}
+      </button>
 
       <section className="markdown-demo">
-        <h2>MoonBit Markdown 实时渲染</h2>
+        <h2>{text.sectionTitle}</h2>
         <div className="markdown-panels">
           <textarea
             id="markdown-input"
@@ -45,7 +108,7 @@ export default function App() {
         </div>
       </section>
 
-      <p className="hint">MoonBit 负责 Markdown 解析与 HTML 生成，React 负责渲染与交互。</p>
+      <p className="hint">{text.hint}</p>
     </main>
   )
 }

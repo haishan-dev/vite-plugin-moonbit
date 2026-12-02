@@ -335,7 +335,7 @@ try {
     const heading = await evaluate('document.querySelector("h1")?.textContent ?? ""')
     assert('C1 页面 h1 文案正确', heading === expectedHeading, JSON.stringify(heading))
     const before = await evaluate('document.querySelector("#moonbit-output")?.textContent ?? ""')
-    await evaluate('document.querySelector("button")?.click()')
+    await evaluate('document.querySelector("#age-increment")?.click()')
     await new Promise((r) => setTimeout(r, 300))
     const after = await evaluate('document.querySelector("#moonbit-output")?.textContent ?? ""')
     assert(
@@ -366,7 +366,7 @@ try {
   const browser = await withBrowser(`http://localhost:${previewJsPort}/`, async ({ evaluate }) => {
     const heading = await evaluate('document.querySelector("h1")?.textContent ?? ""')
     assert('C3 js 产物页面 h1 文案正确', heading === expectedHeading, JSON.stringify(heading))
-    await evaluate('document.querySelector("button")?.click()')
+    await evaluate('document.querySelector("#age-increment")?.click()')
     await new Promise((r) => setTimeout(r, 300))
     const after = await evaluate('document.querySelector("#moonbit-output")?.textContent ?? ""')
     assert('C4 js 产物交互后输出 age = 21', after === 'age = 21', JSON.stringify(after))
