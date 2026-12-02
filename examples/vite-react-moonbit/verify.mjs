@@ -238,7 +238,7 @@ async function withBrowser(url, checks) {
   }
 }
 
-const expectedHeading = 'Hello, 世界 itang from vite-moonbit!'
+const expectedHeading = 'Hello, itang! This greeting comes from MoonBit.'
 const distRoot = path.join(exampleRoot, 'dist')
 const distJs = path.join(distRoot, 'js')
 const distWasm = path.join(distRoot, 'wasm-gc')
@@ -251,8 +251,8 @@ assert('A0 build:js 退出码为 0', jsBuild.code === 0, `exit=${jsBuild.code}`)
 const jsChunks = walk(distJs, (file) => file.endsWith('.js'))
 const jsCombined = jsChunks.map((file) => fs.readFileSync(file, 'utf8')).join('\n')
 assert(
-  'A1 js bundle 含 MoonBit 文案 "from vite-moonbit!"',
-  jsCombined.includes('from vite-moonbit!'),
+  'A1 js bundle 含 MoonBit 文案 "This greeting comes from MoonBit"',
+  jsCombined.includes('This greeting comes from MoonBit'),
   `${jsChunks.length} 个 js chunk`,
 )
 assert('A2 dist/js 中无 .wasm', walk(distJs, (file) => file.endsWith('.wasm')).length === 0)
