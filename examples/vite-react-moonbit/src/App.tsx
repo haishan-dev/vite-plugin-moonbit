@@ -50,7 +50,7 @@ export default function App() {
   const [lang, setLang] = useState<Lang>('en')
   const [age, setAge] = useState(20)
   const [markdown, setMarkdown] = useState(messages.en.initialMarkdown)
-  const user = moonbit.createUser('itang', age)
+  const user = moonbit.createUser('world', age)
   const html = useMemo(() => moonbit.render(markdown), [markdown])
   const text = messages[lang]
 

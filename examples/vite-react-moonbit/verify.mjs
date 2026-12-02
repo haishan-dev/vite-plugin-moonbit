@@ -238,7 +238,7 @@ async function withBrowser(url, checks) {
   }
 }
 
-const expectedHeading = 'Hello, itang! This greeting comes from MoonBit.'
+const expectedHeading = 'Hello, world! This greeting comes from MoonBit.'
 const distRoot = path.join(exampleRoot, 'dist')
 const distJs = path.join(distRoot, 'js')
 const distWasm = path.join(distRoot, 'wasm-gc')
