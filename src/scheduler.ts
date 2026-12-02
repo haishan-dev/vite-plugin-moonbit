@@ -185,7 +185,7 @@ export class BuildScheduler {
       if (recovered) changed = true
       this.wasFailed = false
       for (const artifact of result.artifacts) {
-        if (!artifact.pkgPath || !artifact.path) continue
+        if (artifact.pkgPath === undefined || !artifact.path) continue
         const hash = hashFile(artifact.path)
         const hashKey = `${backend}|${artifact.pkgPath}`
         const previous = this.hashes.get(hashKey)

@@ -53,6 +53,12 @@ Then import them by `<module>/<package>`:
 import { hello } from 'itang/hello_lib/hello_mbt'
 ```
 
+A package declared at the module root (`moon.pkg` next to `moon.mod`) is imported by the module name alone:
+
+```ts
+import { greet } from 'username/hello-mbt'
+```
+
 Notes:
 
 - A package must be a `foreign_library` and export functions via `#export_name` to be importable. This is a MoonBit toolchain constraint, not a plugin setting: the `js` artifact only exports `#export_name` functions, and plain `library` packages produce no standalone `.js` output.

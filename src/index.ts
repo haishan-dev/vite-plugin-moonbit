@@ -12,7 +12,7 @@ import { isInside, normalizePath } from './workspace.js'
 import { MoonCLI, type MoonBuildResult } from './moon-cli.js'
 import { BuildScheduler } from './scheduler.js'
 import { createLogger, formatBuildFailure, type MoonBitLogger } from './logger.js'
-import { analyzePackage, emitDts, writeDts, type DtsEntry } from './dts.js'
+import { analyzePackage, emitDts, packageSpecifier, writeDts, type DtsEntry } from './dts.js'
 import { MoonProject, splitSpecifier, type MoonModule } from './project.js'
 import {
   INTERNAL_PREFIX,
@@ -189,7 +189,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       const api = analyzePackage(entry.module.workspace.packageMeta(entry.pkgPath))
       if (api.exports.length === 0) {
         log.warn(
-          `Package "${entry.module.name}/${entry.pkgPath}" has no #export_name exports; add #export_name("name") to the functions you want to expose to JS`,
+          `Package "${packageSpecifier(entry.module.name, entry.pkgPath)}" has no #export_name exports; add #export_name("name") to the functions you want to expose to JS`,
         )
       }
     }
@@ -265,7 +265,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       const id = typeof mod.id === 'string' ? mod.id : ''
       const parsed = id ? parseInternalId(id) : null
       if (!parsed) continue
-      if (parsed.kind !== 'env' && (!parsed.pkgPath || !wanted.has(parsed.pkgPath))) continue
+      if (parsed.kind !== 'env' && (parsed.pkgPath === undefined || !wanted.has(parsed.pkgPath))) continue
       graph.invalidateModule(mod)
       updated.push(mod as EnvironmentModuleNode)
     }
@@ -331,7 +331,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     if (query === 'url') return internalUrlId(module.name, pkgPath)
     if (query === 'raw') return internalRawId(module.name, pkgPath)
     throw moonbitError(
-      `Unsupported query "?${query}" (package "${module.name}/${pkgPath}", only ?url / ?raw are supported)`,
+      `Unsupported query "?${query}" (package "${packageSpecifier(module.name, pkgPath)}", only ?url / ?raw are supported)`,
     )
   }
 
@@ -384,7 +384,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       const artifact = scheduler?.getArtifact(pkgPath, 'wasm-gc')
       if (!artifact) {
         res.statusCode = 404
-        res.end(`[vite-plugin-moonbit] Unregistered wasm artifact: ${moduleName}/${pkgPath}`)
+        res.end(`[vite-plugin-moonbit] Unregistered wasm artifact: ${packageSpecifier(moduleName, pkgPath)}`)
         return
       }
       const hash = scheduler?.getHash(pkgPath, 'wasm-gc') ?? '0'
@@ -529,7 +529,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
           const record = schedulerFor(module).getArtifact(artifact.pkgPath, backend)
           if (!record) {
             throw moonbitError(
-              `No ${backend} artifact found for package "${artifact.moduleName}/${artifact.pkgPath}"`,
+              `No ${backend} artifact found for package "${packageSpecifier(artifact.moduleName, artifact.pkgPath)}"`,
             )
           }
           return normalizePath(record.path)
@@ -551,7 +551,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
         const hashes: Record<string, string> = {}
         const packages: string[] = []
         for (const entry of project.allPackages()) {
-          const specifier = `${entry.module.name}/${entry.pkgPath}`
+          const specifier = packageSpecifier(entry.module.name, entry.pkgPath)
           packages.push(specifier)
           const backend = resolveBackend(envName)
           hashes[specifier] =
@@ -567,7 +567,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
 
       const module = parsed.moduleName ? project.getModule(parsed.moduleName) : undefined
       const pkgPath = parsed.pkgPath
-      if (!module || !pkgPath) return null
+      if (!module || pkgPath === undefined) return null
 
       const result = await ensurePackage(envName, module, pkgPath)
       if (!result.ok) {
@@ -579,7 +579,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       const artifact = scheduler.getArtifact(pkgPath, backend)
       if (!artifact) {
         throw moonbitError(
-          `No ${backend} artifact found for package "${module.name}/${pkgPath}"; make sure moon build succeeds and the package uses pkgtype(kind: "foreign_library")`,
+          `No ${backend} artifact found for package "${packageSpecifier(module.name, pkgPath)}"; make sure moon build succeeds and the package uses pkgtype(kind: "foreign_library")`,
         )
       }
 
@@ -650,7 +650,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
         const scheduler = schedulers.get(entry.module.name)
         const artifact = scheduler?.getArtifact(entry.pkgPath, backend)
         return {
-          path: `${entry.module.name}/${entry.pkgPath}`,
+          path: packageSpecifier(entry.module.name, entry.pkgPath),
           backend,
           hash: scheduler?.getHash(entry.pkgPath, backend) ?? null,
           artifact: artifact ? normalizePath(path.relative(entry.module.root, artifact.path)) : null,

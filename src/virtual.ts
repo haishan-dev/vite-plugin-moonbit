@@ -3,7 +3,7 @@ import type { PackageMeta } from './workspace.js'
 import type { ArtifactRecord } from './scheduler.js'
 import type { MoonBitBackend, NormalizedOptions } from './options.js'
 import { moonbitError } from './options.js'
-import { isJsIdentifier, type PackageApi } from './dts.js'
+import { isJsIdentifier, packageSpecifier, type PackageApi } from './dts.js'
 
 export const PUBLIC_ARTIFACT_PREFIX = 'virtual:moonbit-artifact/'
 export const INTERNAL_PREFIX = '\0moonbit:'
@@ -59,15 +59,21 @@ export function parseInternalId(id: string): InternalId | null {
 }
 
 export function artifactPublicId(moduleName: string, pkgPath: string): string {
-  return `${PUBLIC_ARTIFACT_PREFIX}${encodePart(moduleName)}/${encodePart(pkgPath)}`
+  // The module root package has an empty path; encode it as "." to keep the id segment non-empty
+  return `${PUBLIC_ARTIFACT_PREFIX}${encodePart(moduleName)}/${encodePart(pkgPath || '.')}`
 }
 
 export function parseArtifactPublicId(id: string): { moduleName: string; pkgPath: string } | null {
   if (!id.startsWith(PUBLIC_ARTIFACT_PREFIX)) return null
-  const rest = id.slice(PUBLIC_ARTIFACT_PREFIX.length).replace(/\/+$/, '')
-  const parts = rest.split('/')
-  if (parts.length !== 2) return null
-  return { moduleName: decodePart(parts[0]), pkgPath: decodePart(parts[1]) }
+  const rest = id.slice(PUBLIC_ARTIFACT_PREFIX.length)
+  const slash = rest.indexOf('/')
+  if (slash < 0) return null
+  const pkgPath = decodePart(rest.slice(slash + 1))
+  if (!pkgPath) return null
+  return {
+    moduleName: decodePart(rest.slice(0, slash)),
+    pkgPath: pkgPath === '.' ? '' : pkgPath,
+  }
 }
 
 export interface RenderContext {
@@ -94,14 +100,14 @@ export function renderApiModule(ctx: RenderContext): string {
   const backend = ctx.artifact.backend
   if (backend === 'js') {
     return [
-      `// vite-plugin-moonbit: js backend for ${ctx.moduleName}/${ctx.meta.path}`,
+      `// vite-plugin-moonbit: js backend for ${packageSpecifier(ctx.moduleName, ctx.meta.path)}`,
       `export * from "${artifactPublicId(ctx.moduleName, ctx.meta.path)}"`,
       '',
     ].join('\n')
   }
   if (backend === 'wasm') {
     throw moonbitError(
-      `Package "${ctx.moduleName}/${ctx.meta.path}" uses wasm (linear-memory backend): this backend is planned for P2 and is not implemented in this version`,
+      `Package "${packageSpecifier(ctx.moduleName, ctx.meta.path)}" uses wasm (linear-memory backend): this backend is planned for P2 and is not implemented in this version`,
     )
   }
   return renderWasmLoader(ctx)
@@ -110,7 +116,7 @@ export function renderApiModule(ctx: RenderContext): string {
 export function renderUrlModule(ctx: RenderContext): string {
   if (ctx.artifact.backend !== 'wasm-gc') {
     throw moonbitError(
-      `"${ctx.moduleName}/${ctx.meta.path}?url" is only available for the wasm-gc backend (current: ${ctx.artifact.backend})`,
+      `"${packageSpecifier(ctx.moduleName, ctx.meta.path)}?url" is only available for the wasm-gc backend (current: ${ctx.artifact.backend})`,
     )
   }
   return `${renderWasmUrl(ctx)}\nconst url = __url\nexport default url\n`
@@ -178,7 +184,7 @@ function renderWasmLoader(ctx: RenderContext): string {
   const urlLine = renderWasmUrl(ctx)
   const urlExpr = urlLine.replace(/^const __url = /, '')
   const header = [
-    `// vite-plugin-moonbit: wasm-gc backend for ${ctx.moduleName}/${ctx.meta.path} (${ctx.artifact.profile})`,
+    `// vite-plugin-moonbit: wasm-gc backend for ${packageSpecifier(ctx.moduleName, ctx.meta.path)} (${ctx.artifact.profile})`,
     `const __WASM_URL = ${urlExpr};`,
     'const __IMPORTS = {};',
   ]

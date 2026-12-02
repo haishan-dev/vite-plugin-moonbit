@@ -53,6 +53,12 @@ export default defineConfig({
 import { hello } from 'itang/hello_lib/hello_mbt'
 ```
 
+包声明在模块根目录（`moon.pkg` 与 `moon.mod` 同层）时，直接用模块名 import：
+
+```ts
+import { greet } from 'username/hello-mbt'
+```
+
 说明：
 
 - 目标包必须是 `foreign_library`，并通过 `#export_name` 导出函数，才能被 import。这是 MoonBit 工具链的限制，不是插件配置：`js` 产物只导出带 `#export_name` 的函数，普通 `library` 包不会生成独立的 `.js` 产物。

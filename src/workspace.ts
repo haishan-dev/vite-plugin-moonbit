@@ -76,7 +76,7 @@ export class MoonWorkspace {
   }
 
   packageId(pkgPath: string): string {
-    return `${this.moduleName}/${pkgPath}`
+    return pkgPath ? `${this.moduleName}/${pkgPath}` : this.moduleName
   }
 
   packageDir(pkgPath: string): string {
@@ -85,7 +85,7 @@ export class MoonWorkspace {
 
   /** The package path received by the moon CLI, relative to the module root (prefixed with source when source != "."). */
   buildPath(pkgPath: string): string {
-    return normalizePath(path.relative(this.moonRoot, this.packageDir(pkgPath)))
+    return normalizePath(path.relative(this.moonRoot, this.packageDir(pkgPath))) || '.'
   }
 
   /** Read package metadata (cached by moon.pkg mtime). */
@@ -96,10 +96,12 @@ export class MoonWorkspace {
       const legacy = path.join(dir, 'moon.pkg.json')
       if (fs.existsSync(legacy)) {
         throw moonbitError(
-          `Found legacy moon.pkg.json (package "${pkgPath}"); run "moon -C ${normalizePath(this.moonRoot)} fmt" to migrate first`,
+          `Found legacy moon.pkg.json (package "${packageLabel(pkgPath)}"); run "moon -C ${normalizePath(this.moonRoot)} fmt" to migrate first`,
         )
       }
-      throw moonbitError(`Package "${pkgPath}" does not exist or is missing moon.pkg (relative to ${normalizePath(this.moonRoot)})`)
+      throw moonbitError(
+        `Package "${packageLabel(pkgPath)}" does not exist or is missing moon.pkg (relative to ${normalizePath(this.moonRoot)})`,
+      )
     }
 
     const mtimeMs = fs.statSync(moonPkgFile).mtimeMs
@@ -128,19 +130,20 @@ export class MoonWorkspace {
   validatePackage(pkgPath: string, backend: 'js' | 'wasm' | 'wasm-gc'): string[] {
     const meta = this.packageMeta(pkgPath)
     const warnings: string[] = []
+    const label = packageLabel(pkgPath)
     if (meta.kind === 'library') {
       throw moonbitError(
-        `Package "${pkgPath}" is a library and cannot produce a standalone artifact; use pkgtype(kind: "foreign_library") instead`,
+        `Package "${label}" is a library and cannot produce a standalone artifact; use pkgtype(kind: "foreign_library") instead`,
       )
     }
     if (meta.kind === 'executable') {
       throw moonbitError(
-        `Package "${pkgPath}" is an executable; its output contains main and Node built-ins and cannot run in the browser. Create a foreign_library wrapper package`,
+        `Package "${label}" is an executable; its output contains main and Node built-ins and cannot run in the browser. Create a foreign_library wrapper package`,
       )
     }
     if (backend === 'wasm-gc' && !meta.useJsBuiltinString) {
       warnings.push(
-        `Package "${pkgPath}" does not enable use-js-builtin-string; strings will cross the boundary as opaque GC objects. Enable it in moon.pkg`,
+        `Package "${label}" does not enable use-js-builtin-string; strings will cross the boundary as opaque GC objects. Enable it in moon.pkg`,
       )
     }
     return warnings
@@ -158,7 +161,7 @@ export class MoonWorkspace {
       }
       if (fs.existsSync(path.join(dir, 'moon.pkg'))) {
         const rel = normalizePath(path.relative(this.sourceRoot, dir))
-        if (rel && !isIgnoredPath(rel)) {
+        if (!isIgnoredPath(rel)) {
           try {
             packages.push(this.packageMeta(rel))
           } catch {
@@ -195,6 +198,11 @@ export class MoonWorkspace {
     const base = path.basename(abs)
     return abs.endsWith('.mbt') || base === 'moon.pkg' || base === 'moon.mod'
   }
+}
+
+/** Human-readable package path; the module root package has an empty path. */
+function packageLabel(pkgPath: string): string {
+  return pkgPath || '(module root)'
 }
 
 function isIgnoredPath(rel: string): boolean {

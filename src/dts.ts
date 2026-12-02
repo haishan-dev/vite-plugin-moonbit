@@ -244,10 +244,15 @@ export type DtsEntry =
   | (DtsEntryBase & { kind: 'js'; declarations: string })
   | (DtsEntryBase & { kind: 'wasm-gc'; api: PackageApi })
 
+/** Import specifier of a package; the module root package has no path suffix. */
+export function packageSpecifier(moduleName: string, pkgPath: string): string {
+  return pkgPath ? `${moduleName}/${pkgPath}` : moduleName
+}
+
 /** Generate the ambient `.d.ts` (§11.3): declared by bare module name so application code can import directly. */
 export function emitDts(entries: DtsEntry[], moonbitDeclarations?: string): string {
   const blocks = entries.flatMap((entry) => {
-    const specifier = `${entry.moduleName}/${entry.pkgPath}`
+    const specifier = packageSpecifier(entry.moduleName, entry.pkgPath)
     return [
       entry.kind === 'js'
         ? emitJsPackageBlock(specifier, entry.declarations)

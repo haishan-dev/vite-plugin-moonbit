@@ -122,10 +122,10 @@ export class MoonProject {
     const { bare } = splitSpecifier(id)
     const modules = [...this.modules].sort((a, b) => b.name.length - a.name.length)
     for (const module of modules) {
+      // A package declared at the module root (moon.pkg next to moon.mod) is imported as the module name itself
       if (bare === module.name) {
-        throw moonbitError(
-          `Import a concrete package under module "${module.name}", e.g. "${module.name}/<pkg>"`,
-        )
+        this.assertPackage(module, '')
+        return { module, pkgPath: '', specifier: bare }
       }
       if (!bare.startsWith(`${module.name}/`)) continue
       const pkgPath = bare.slice(module.name.length + 1).replace(/\/+$/, '')
