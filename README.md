@@ -120,9 +120,22 @@ Runs `moon test` in the nearest `moon.mod` directory and forwards the remaining 
 ## Type declarations
 
 - Generated at Vite startup and refreshed after builds; the default file is `<vite root>/moonbit-env.d.ts`.
-- Add the file to your `tsconfig` (`include`) or point `types.outFile` into an included directory.
+- The file must be part of the TypeScript program, otherwise imports fail with `TS2307 Cannot find module '<module>/<package>'`. Add it to `tsconfig` (`include` / `files`), or point `types.outFile` into an included directory.
+- `compilerOptions.types` does not affect it: that option only limits auto-loaded `@types/*` packages, while `.d.ts` files picked up through `include` are always part of the program.
+- `skipLibCheck: true` is recommended so generated declarations (especially the `wasm-gc` ones derived from `.mbti`) cannot fail library checking.
 - `js` declarations come from MoonBit's official `.d.ts`; `wasm-gc` declarations come from `.mbti` and only cover basic types across the boundary.
-- The file is generated output: either keep it out of version control and generate before typechecking, or commit it and keep it in sync.
+- The file is generated output: either commit it and keep it in sync, or leave it out of version control and generate it before typechecking. In CI, run `vite build` first — `tsc --noEmit` alone does not generate it.
+
+A minimal `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "skipLibCheck": true
+  },
+  "include": ["src", "vite.config.ts"]
+}
+```
 
 ## Repository example
 

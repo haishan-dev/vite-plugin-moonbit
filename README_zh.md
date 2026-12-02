@@ -120,9 +120,22 @@ npx moonbit-vite test [--root <dir>] [args...]
 ## 类型声明
 
 - 在 Vite 启动时生成，构建后刷新；默认文件为 `<vite root>/moonbit-env.d.ts`。
-- 将其纳入 `tsconfig` 的 `include`，或用 `types.outFile` 指向已被包含的目录。
+- 该文件必须被纳入 TypeScript 编译范围，否则 import 会报 `TS2307 Cannot find module '<module>/<package>'`。将其加入 `tsconfig` 的 `include` / `files`，或用 `types.outFile` 指向已被包含的目录。
+- `compilerOptions.types` 管不到它：该选项只限制自动加载的 `@types/*` 包，通过 `include` 纳入的 `.d.ts` 始终参与编译。
+- 建议开启 `skipLibCheck: true`，避免生成声明（尤其 `wasm-gc` 由 `.mbti` 生成的部分）触发库检查报错。
 - `js` 的声明来自 MoonBit 官方 `.d.ts`；`wasm-gc` 的声明来自 `.mbti`，只覆盖跨边界的基础类型。
-- 它属于生成物：要么不入库、在类型检查前生成，要么入库并保持与源码同步。
+- 它属于生成物：要么入库并保持与源码同步，要么不入库、在类型检查前生成。CI 中先跑 `vite build`，单独执行 `tsc --noEmit` 不会生成它。
+
+最小 `tsconfig.json` 示例：
+
+```json
+{
+  "compilerOptions": {
+    "skipLibCheck": true
+  },
+  "include": ["src", "vite.config.ts"]
+}
+```
 
 ## 仓库示例
 
