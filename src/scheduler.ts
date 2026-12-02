@@ -125,18 +125,9 @@ export class BuildScheduler {
     }
   }
 
-  getArtifact(pkgPath: string, backend?: MooncBackend): ArtifactRecord | undefined {
-    let fallback: ArtifactRecord | undefined
-    for (const record of this.artifacts.values()) {
-      if (record.pkgPath !== pkgPath) continue
-      if (!backend || record.backend === backend) return record
-      fallback ??= record
-    }
-    return fallback
-  }
-
-  getArtifactForBackend(pkgPath: string, backend: MooncBackend): ArtifactRecord | undefined {
-    return this.getArtifact(pkgPath, backend)
+  /** 只返回指定后端的产物，避免跨后端串用（如把 js 产物当 wasm 返回）。 */
+  getArtifact(pkgPath: string, backend: MooncBackend): ArtifactRecord | undefined {
+    return this.artifacts.get(`${backend}|${pkgPath}`)
   }
 
   getHash(pkgPath: string, backend: MooncBackend): string | undefined {

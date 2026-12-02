@@ -55,7 +55,7 @@ import { hello } from 'itang/hello_lib/hello_mbt'
 
 Notes:
 
-- A package must be a `foreign_library` and export functions via `#export_name` to be importable.
+- A package must be a `foreign_library` and export functions via `#export_name` to be importable. This is a MoonBit toolchain constraint, not a plugin setting: the `js` artifact only exports `#export_name` functions, and plain `library` packages produce no standalone `.js` output.
 - mooncakes dependencies (e.g. `riantr/moonbit_markdown`) belong in `moon.mod`. To expose their APIs to TS/JS, add a local `foreign_library` wrapper package, such as `src/markdown_lib` in the example.
 
 ## How it works

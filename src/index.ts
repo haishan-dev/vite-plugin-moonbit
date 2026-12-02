@@ -37,7 +37,7 @@ export type {
 
 const NAME = 'vite-plugin-moonbit'
 
-export default function moonc(rawOptions: MooncOptions): Plugin {
+export default function moonc(rawOptions?: MooncOptions): Plugin {
   const options = normalizeOptions(rawOptions)
 
   let config: ResolvedConfig

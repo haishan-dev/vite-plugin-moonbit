@@ -55,7 +55,7 @@ import { hello } from 'itang/hello_lib/hello_mbt'
 
 说明：
 
-- 目标包必须是 `foreign_library`，并通过 `#export_name` 导出函数，才能被 import。
+- 目标包必须是 `foreign_library`，并通过 `#export_name` 导出函数，才能被 import。这是 MoonBit 工具链的限制，不是插件配置：`js` 产物只导出带 `#export_name` 的函数，普通 `library` 包不会生成独立的 `.js` 产物。
 - mooncakes 依赖（如 `riantr/moonbit_markdown`）在 `moon.mod` 中声明；要给 TS/JS 使用，需再写一个本地 `foreign_library` 包装包，例如示例里的 `src/markdown_lib`。
 
 ## 工作原理

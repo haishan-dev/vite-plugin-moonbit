@@ -25,22 +25,7 @@
 
 ## P0
 
-### 1. js 后端解除 `foreign_library + #export_name` 限制
-
-**现状**：两种后端共用同一套 import 约束，js 后端也必须建 `foreign_library` 并手写 `#export_name`。
-
-**方向**：按后端区分能力。
-
-- `js`：MoonBit 的 JS 产物本身导出 `pub` 函数，官方 `.d.ts` 也已列全，允许直接 import 普通包。
-- `wasm-gc`：保留 `foreign_library + #export_name`，wasm 边界需要显式导出。
-
-**验收**
-
-- [ ] js 后端可直接 import 一个没有 `#export_name` 的 `pub fn`
-- [ ] wasm-gc 仍对缺少导出名的包给出可操作错误
-- [ ] README 明确两种后端的 import 约束差异
-
-### 2. struct 提供可选的强类型出口
+### 1. struct 提供可选的强类型出口
 
 **现状**：官方 `.d.ts` 把 `struct` 标为 `any`，TS 侧无法构造 DTO，也失去字段类型。
 
@@ -54,7 +39,7 @@
 - [ ] 默认关闭，不增加常规构建负担
 - [ ] 文档说明复杂类型的边界与代价
 
-### 3. `moonc-vite dts` CLI
+### 2. `moonc-vite dts` CLI
 
 **背景**：`js` 声明需要等 `moon build` 产出，`tsc` / IDE / CI 在 Vite 启动前拿不到类型。
 
@@ -66,7 +51,7 @@
 - [ ] CLI 与插件生成的声明完全一致
 - [ ] 示例提供 `npm run dts`
 
-### 4. mooncakes 依赖可直接使用
+### 3. mooncakes 依赖可直接使用
 
 **现状**：只支持 `package.json` 中的本地模块；引入第三方库必须手写包装包。
 
@@ -142,6 +127,7 @@ Node 不支持 js-string builtins，短期内不可行；`js` 后端已覆盖该
 ## 明确不做
 
 - 自动为任意 MoonBit 包生成 wrapper：ABI 与类型映射不可控，手写 `foreign_library` 更可靠。
+- js 后端直接 import 普通包或省略 `#export_name`：MoonBit 0.1.20261126 的 js 产物只导出带 `#export_name` 的函数，普通 `library` 包不产出独立 `.js`（实测只有 `.core` / `.mi`）。插件侧放开校验只会把「导出不存在」推迟到运行时，因此保留 `foreign_library + #export_name` 约束。
 - 插件内解析源码生成类型声明：已由官方 `.d.ts` 取代，不再走回头路。
 - 插件内建 `MOONC_BACKEND` 环境变量：与 Vite `--mode` 语义重叠。
 - 包管理器的 MoonBit 测试 transformer：维护两套生命周期，收益低。

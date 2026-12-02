@@ -89,58 +89,58 @@ function assertImplementedBackend(backend: MooncBackend, where: string): void {
 }
 
 /** 同步校验与默认值填充；尽早失败，错误信息必须可操作。 */
-export function normalizeOptions(raw: MooncOptions | undefined): NormalizedOptions {
-  if (!raw) throw mooncError('Missing plugin options')
-  const backend = raw.backend ?? 'js'
+export function normalizeOptions(raw?: MooncOptions): NormalizedOptions {
+  const input = raw ?? {}
+  const backend = input.backend ?? 'js'
   if (backend !== 'auto') {
     assertBackend(backend, 'options.backend')
     assertImplementedBackend(backend, 'options.backend')
   }
 
-  if (raw.ssr === 'wasm-gc') {
+  if (input.ssr === 'wasm-gc') {
     throw mooncError('Node cannot instantiate js-string wasm (see design doc §2.3); use the js backend for SSR')
   }
 
   const profile =
-    typeof raw.profile === 'string'
-      ? { dev: raw.profile, build: raw.profile }
-      : { dev: raw.profile?.dev ?? 'debug', build: raw.profile?.build ?? 'release' }
+    typeof input.profile === 'string'
+      ? { dev: input.profile, build: input.profile }
+      : { dev: input.profile?.dev ?? 'debug', build: input.profile?.build ?? 'release' }
 
   const types =
-    raw.types === false
+    input.types === false
       ? false
       : {
           outFile:
-            raw.types && typeof raw.types === 'object' && raw.types.outFile
-              ? raw.types.outFile
+            input.types && typeof input.types === 'object' && input.types.outFile
+              ? input.types.outFile
               : undefined,
         }
 
   const watch =
-    raw.watch === false
+    input.watch === false
       ? false
-      : { debounce: (raw.watch && typeof raw.watch === 'object' && raw.watch.debounce) || 80 }
+      : { debounce: (input.watch && typeof input.watch === 'object' && input.watch.debounce) || 80 }
 
   if (watch && watch.debounce < 0) {
     throw mooncError('options.watch.debounce must not be negative')
   }
 
   return {
-    projectRoot: raw.projectRoot ? raw.projectRoot : undefined,
+    projectRoot: input.projectRoot ? input.projectRoot : undefined,
     backend,
     profile,
-    moonBin: raw.moonBin ?? 'moon',
-    extraArgs: raw.extraArgs ?? [],
-    targetDir: raw.targetDir ? resolve(raw.targetDir) : undefined,
+    moonBin: input.moonBin ?? 'moon',
+    extraArgs: input.extraArgs ?? [],
+    targetDir: input.targetDir ? resolve(input.targetDir) : undefined,
     types,
     watch,
-    ssr: raw.ssr ?? 'auto',
+    ssr: input.ssr ?? 'auto',
     wasm: {
-      loadMode: raw.wasm?.loadMode ?? 'tla',
-      builtins: raw.wasm?.builtins ?? true,
-      importedStringConstants: raw.wasm?.importedStringConstants ?? '_',
+      loadMode: input.wasm?.loadMode ?? 'tla',
+      builtins: input.wasm?.builtins ?? true,
+      importedStringConstants: input.wasm?.importedStringConstants ?? '_',
     },
-    timeout: raw.timeout ?? 120_000,
-    logLevel: raw.logLevel ?? 'info',
+    timeout: input.timeout ?? 120_000,
+    logLevel: input.logLevel ?? 'info',
   }
 }
