@@ -4,6 +4,7 @@ import { moonbit } from './moonbit'
 const messages = {
   en: {
     language: 'Language',
+    userName: 'world',
     ageIncrement: 'age + 1',
     sectionTitle: 'MoonBit Markdown Live Preview',
     hint: 'MoonBit parses Markdown and generates HTML; React handles rendering and interaction.',
@@ -24,6 +25,7 @@ const messages = {
   },
   zh: {
     language: '语言',
+    userName: '世界',
     ageIncrement: '年龄 + 1',
     sectionTitle: 'MoonBit Markdown 实时渲染',
     hint: 'MoonBit 负责 Markdown 解析与 HTML 生成，React 负责渲染与交互。',
@@ -50,9 +52,9 @@ export default function App() {
   const [lang, setLang] = useState<Lang>('en')
   const [age, setAge] = useState(20)
   const [markdown, setMarkdown] = useState(messages.en.initialMarkdown)
-  const user = moonbit.createUser('world', age)
-  const html = useMemo(() => moonbit.render(markdown), [markdown])
   const text = messages[lang]
+  const user = moonbit.createUser(text.userName, age)
+  const html = useMemo(() => moonbit.render(markdown), [markdown])
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'

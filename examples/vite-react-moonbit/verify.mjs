@@ -239,6 +239,7 @@ async function withBrowser(url, checks) {
 }
 
 const expectedHeading = 'Hello, world! This greeting comes from MoonBit.'
+const expectedZhHeading = 'Hello, 世界! This greeting comes from MoonBit.'
 const distRoot = path.join(exampleRoot, 'dist')
 const distJs = path.join(distRoot, 'js')
 const distWasm = path.join(distRoot, 'wasm-gc')
@@ -334,6 +335,16 @@ try {
   const browser = await withBrowser(`http://localhost:${previewPort}/`, async ({ evaluate }) => {
     const heading = await evaluate('document.querySelector("h1")?.textContent ?? ""')
     assert('C1 页面 h1 文案正确', heading === expectedHeading, JSON.stringify(heading))
+    await evaluate('document.querySelectorAll(".lang-switch button")[1]?.click()')
+    await new Promise((r) => setTimeout(r, 300))
+    const zhHeading = await evaluate('document.querySelector("h1")?.textContent ?? ""')
+    assert(
+      'C1b 切换到中文后 h1 显示 Hello, 世界',
+      zhHeading === expectedZhHeading,
+      JSON.stringify(zhHeading),
+    )
+    await evaluate('document.querySelectorAll(".lang-switch button")[0]?.click()')
+    await new Promise((r) => setTimeout(r, 300))
     const before = await evaluate('document.querySelector("#moonbit-output")?.textContent ?? ""')
     await evaluate('document.querySelector("#age-increment")?.click()')
     await new Promise((r) => setTimeout(r, 300))
