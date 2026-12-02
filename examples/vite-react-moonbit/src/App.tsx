@@ -68,24 +68,35 @@ export default function App() {
 
   return (
     <main>
-      <nav className="lang-switch" aria-label={text.language}>
-        <button
-          type="button"
-          className={lang === 'en' ? 'active' : undefined}
-          aria-pressed={lang === 'en'}
-          onClick={() => switchLang('en')}
-        >
-          English
-        </button>
-        <button
-          type="button"
-          className={lang === 'zh' ? 'active' : undefined}
-          aria-pressed={lang === 'zh'}
-          onClick={() => switchLang('zh')}
-        >
-          中文
-        </button>
-      </nav>
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            M
+          </span>
+          <span className="brand-text">
+            <span className="brand-name">vite-plugin-moonbit</span>
+            <span className="brand-tag">@haishan-dev · Vite × MoonBit</span>
+          </span>
+        </div>
+        <nav className="lang-switch" aria-label={text.language}>
+          <button
+            type="button"
+            className={lang === 'en' ? 'active' : undefined}
+            aria-pressed={lang === 'en'}
+            onClick={() => switchLang('en')}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            className={lang === 'zh' ? 'active' : undefined}
+            aria-pressed={lang === 'zh'}
+            onClick={() => switchLang('zh')}
+          >
+            中文
+          </button>
+        </nav>
+      </header>
 
       <h1>{moonbit.hello(moonbit.get_name(user))}</h1>
       <p id="moonbit-output">age = {moonbit.get_age(user)}</p>
