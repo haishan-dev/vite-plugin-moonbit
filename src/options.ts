@@ -1,52 +1,52 @@
 import { resolve } from 'node:path'
 import { PREFIX } from './logger.js'
 
-/** 产物后端，与 `moon build --target` 对齐：js / wasm（线性内存）/ wasm-gc */
+/** Artifact backend, aligned with `moon build --target`: js / wasm (linear memory) / wasm-gc */
 export type MoonBitBackend = 'js' | 'wasm' | 'wasm-gc'
 
 export type MoonBitProfile = 'debug' | 'release'
 
 export interface MoonBitWasmOptions {
-  /** 生成模块的加载方式：tla=顶层 await 直接导出；manual=导出 init() */
+  /** How the generated module is loaded: tla=top-level await with direct exports; manual=export init() */
   loadMode?: 'tla' | 'manual'
-  /** 是否启用 JS String Builtins（对应 moon.pkg 的 use-js-builtin-string） */
+  /** Whether to enable JS String Builtins (maps to use-js-builtin-string in moon.pkg) */
   builtins?: boolean
-  /** imported string constants 的模块名，必须与 moon.pkg 一致 */
+  /** Module name for imported string constants; must match moon.pkg */
   importedStringConstants?: string
 }
 
 export interface MoonBitOptions {
-  /** moon 模块根（含 moon.mod）。默认从 Vite root 向上查找 */
+  /** Moon module root (containing moon.mod). Defaults to searching upward from the Vite root */
   projectRoot?: string
 
-  /** 全局默认后端，默认 'js'；'auto' = 客户端 wasm-gc、SSR/Node 用 js */
+  /** Global default backend, defaults to 'js'; 'auto' = wasm-gc on the client, js for SSR/Node */
   backend?: MoonBitBackend | 'auto'
 
-  /** 编译 profile。默认 dev='debug'、build='release' */
+  /** Compile profile. Defaults to dev='debug', build='release' */
   profile?: MoonBitProfile | { dev?: MoonBitProfile; build?: MoonBitProfile }
 
-  /** moon 可执行文件，默认 'moon' */
+  /** moon executable, defaults to 'moon' */
   moonBin?: string
-  /** 追加给 `moon build` 的参数，如 ["--deny-warn"] */
+  /** Extra arguments passed to `moon build`, e.g. ["--deny-warn"] */
   extraArgs?: string[]
-  /** 传给 moon 的 --target-dir（默认不传，复用仓库 _build 增量缓存） */
+  /** --target-dir passed to moon (omitted by default, reusing the repo _build incremental cache) */
   targetDir?: string
 
-  /** 类型声明生成，默认 true */
+  /** Type declaration generation, defaults to true */
   types?: boolean | { outFile?: string }
 
-  /** dev 监听，默认 true */
+  /** dev watching, defaults to true */
   watch?: boolean | { debounce?: number }
 
-  /** SSR 环境策略，默认 'auto'（即 js） */
+  /** SSR environment strategy, defaults to 'auto' (i.e. js) */
   ssr?: 'auto' | 'js' | 'wasm-gc' | 'error'
 
-  /** wasm-gc 加载参数 */
+  /** wasm-gc loading options */
   wasm?: MoonBitWasmOptions
 
-  /** 构建超时（ms），默认 120000 */
+  /** Build timeout in ms, defaults to 120000 */
   timeout?: number
-  /** 日志级别，默认 'info' */
+  /** Log level, defaults to 'info' */
   logLevel?: 'silent' | 'info' | 'debug'
 }
 
@@ -79,7 +79,7 @@ function assertBackend(backend: string, where: string): asserts backend is MoonB
   }
 }
 
-/** 线性内存 wasm 后端（--target wasm）尚未实现，尽早给出可操作错误。 */
+/** The linear-memory wasm backend (--target wasm) is not implemented yet; fail early with an actionable error. */
 function assertImplementedBackend(backend: MoonBitBackend, where: string): void {
   if (backend === 'wasm') {
     throw moonbitError(
@@ -88,7 +88,7 @@ function assertImplementedBackend(backend: MoonBitBackend, where: string): void 
   }
 }
 
-/** 同步校验与默认值填充；尽早失败，错误信息必须可操作。 */
+/** Synchronous validation and default filling; fail early, and error messages must be actionable. */
 export function normalizeOptions(raw?: MoonBitOptions): NormalizedOptions {
   const input = raw ?? {}
   const backend = input.backend ?? 'js'

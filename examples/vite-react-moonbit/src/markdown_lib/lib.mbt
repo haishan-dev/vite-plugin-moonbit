@@ -1,6 +1,6 @@
 ///|
-/// 把 riantr/moonbit_markdown 的渲染能力暴露给 JS/TS。
-/// mooncakes 依赖在 moon.mod 中声明，这里只做 foreign_library 包装。
+/// Expose the rendering capability of riantr/moonbit_markdown to JS/TS.
+/// The mooncakes dependency is declared in moon.mod; this package only provides a foreign_library wrapper.
 #export_name("render")
 pub fn render(source : String) -> String {
   @md.render(source)

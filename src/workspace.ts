@@ -11,7 +11,7 @@ export function isInside(child: string, parent: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
-/** 从 start 逐级向上查找 moon.mod；到盘符根仍未找到则抛错。 */
+/** Walk upward from start to find moon.mod; throw if it is not found up to the drive root. */
 export function findMoonRoot(start: string): string {
   let dir = path.resolve(start)
   for (;;) {
@@ -27,42 +27,42 @@ export function findMoonRoot(start: string): string {
 }
 
 export interface PackageMeta {
-  /** 相对 moon 模块根的包路径（正斜杠） */
+  /** Package path relative to the moon module root (forward slashes) */
   path: string
-  /** 包目录绝对路径 */
+  /** Absolute path of the package directory */
   dir: string
   moonPkgFile: string
   mbtiFile: string
-  /** pkgtype 的 kind，默认 "library" */
+  /** The pkgtype kind, defaults to "library" */
   kind: string
   useJsBuiltinString: boolean
   exportMemoryName?: string
-  /** 产物文件名（不含扩展名） */
+  /** Artifact file name (without extension) */
   artifactName: string
-  /** moon 包标识：<moduleName>/<pkgPath> */
+  /** moon package identifier: <moduleName>/<pkgPath> */
   packageId: string
-  /** moon.pkg 的 mtime，用于缓存 */
+  /** mtime of moon.pkg, used for caching */
   mtimeMs: number
 }
 
 export interface WorkspaceInit {
-  /** Vite root（用于相对路径展示） */
+  /** Vite root (used for displaying relative paths) */
   root: string
-  /** 用户显式指定的 moon 模块根 */
+  /** Moon module root explicitly specified by the user */
   projectRoot?: string
-  /** 已知的 moon 模块根（跳过向上查找，用于 package.json 依赖解析） */
+  /** Known moon module root (skips the upward search; used for package.json dependency resolution) */
   moonRoot?: string
 }
 
 /**
- * MoonWorkspace：moon 根发现、moon.mod / moon.pkg 解析、包元数据缓存。
- * 所有 moon build 的 cwd 恒为 moonRoot（DC-4）。
+ * MoonWorkspace: moon root discovery, moon.mod / moon.pkg parsing, and package metadata caching.
+ * The cwd of every moon build is always moonRoot (DC-4).
  */
 export class MoonWorkspace {
   readonly viteRoot: string
-  /** moon.mod 所在目录（moon build 的 cwd） */
+  /** Directory containing moon.mod (the cwd of moon build) */
   readonly moonRoot: string
-  /** 源码根：moon.mod 的 source（默认 "."），包路径相对这里解析 */
+  /** Source root: the source of moon.mod (default "."); package paths are resolved relative to it */
   readonly sourceRoot: string
   readonly moduleName: string
   private readonly cache = new Map<string, PackageMeta>()
@@ -83,12 +83,12 @@ export class MoonWorkspace {
     return path.join(this.sourceRoot, pkgPath)
   }
 
-  /** moon CLI 接收的包路径相对模块根（source != "." 时带 source 前缀）。 */
+  /** The package path received by the moon CLI, relative to the module root (prefixed with source when source != "."). */
   buildPath(pkgPath: string): string {
     return normalizePath(path.relative(this.moonRoot, this.packageDir(pkgPath)))
   }
 
-  /** 读取包元数据（按 moon.pkg mtime 缓存）。 */
+  /** Read package metadata (cached by moon.pkg mtime). */
   packageMeta(pkgPath: string): PackageMeta {
     const dir = this.packageDir(pkgPath)
     const moonPkgFile = path.join(dir, 'moon.pkg')
@@ -124,7 +124,7 @@ export class MoonWorkspace {
     return meta
   }
 
-  /** §5.4 校验规则。返回需要打印的 warning 列表。 */
+  /** §5.4 validation rules. Returns the list of warnings to print. */
   validatePackage(pkgPath: string, backend: 'js' | 'wasm' | 'wasm-gc'): string[] {
     const meta = this.packageMeta(pkgPath)
     const warnings: string[] = []
@@ -146,7 +146,7 @@ export class MoonWorkspace {
     return warnings
   }
 
-  /** 扫描源码根内所有 moon.pkg 包（跳过 _build / .mooncakes / node_modules）。 */
+  /** Scan all moon.pkg packages under the source root (skipping _build / .mooncakes / node_modules). */
   listPackages(): PackageMeta[] {
     const packages: PackageMeta[] = []
     const walk = (dir: string) => {
@@ -162,7 +162,7 @@ export class MoonWorkspace {
           try {
             packages.push(this.packageMeta(rel))
           } catch {
-            // 无法解析的包忽略，等真正 import 时再报错
+            // Ignore packages that fail to parse; report the error when they are actually imported
           }
         }
       }
@@ -178,7 +178,7 @@ export class MoonWorkspace {
     return packages.sort((a, b) => a.path.localeCompare(b.path))
   }
 
-  /** 是否是 MoonBit 源文件（用于 hotUpdate 吞掉与 watch 判断）。 */
+  /** Whether this is a MoonBit source file (used for hotUpdate swallowing and watch decisions). */
   isMoonSource(file: string): boolean {
     const abs = path.resolve(file)
     if (!isInside(abs, this.sourceRoot)) return false
@@ -186,7 +186,7 @@ export class MoonWorkspace {
     return abs.endsWith('.mbt')
   }
 
-  /** watch 关注的文件：.mbt / moon.pkg / moon.mod。 */
+  /** Files to watch: .mbt / moon.pkg / moon.mod. */
   isWatchedFile(file: string): boolean {
     const abs = path.resolve(file)
     if (abs === path.join(this.moonRoot, 'moon.mod')) return true
@@ -210,7 +210,7 @@ function readModuleName(moonRoot: string): string {
   return name ?? path.basename(moonRoot)
 }
 
-/** moon.mod 的 source（默认 "."），决定包路径的基准目录。 */
+/** The source of moon.mod (default "."), which determines the base directory for package paths. */
 function readModuleSource(moonRoot: string): string {
   const text = fs.readFileSync(path.join(moonRoot, 'moon.mod'), 'utf8')
   const source = /^\s*source\s*=\s*"([^"]*)"/m.exec(text)?.[1] ?? '.'

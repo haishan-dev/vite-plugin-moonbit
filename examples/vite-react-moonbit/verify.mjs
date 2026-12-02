@@ -120,7 +120,7 @@ function findChrome() {
   return candidates.find((p) => fs.existsSync(p))
 }
 
-/** 极简 CDP 客户端：只用 Node 内置 fetch + WebSocket，零第三方依赖。 */
+/** Minimal CDP client: only Node's built-in fetch + WebSocket, zero third-party dependencies. */
 async function withBrowser(url, checks) {
   const chrome = findChrome()
   if (!chrome) return { skipped: '未找到 Chrome/Edge 浏览器' }
@@ -159,7 +159,7 @@ async function withBrowser(url, checks) {
           break
         }
       } catch {
-        // Chrome 尚未就绪
+        // Chrome is not ready yet
       }
       await new Promise((r) => setTimeout(r, 300))
     }

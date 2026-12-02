@@ -15,7 +15,7 @@ export interface BuildEventInfo {
   backend: MoonBitBackend
   profile: MoonBitProfile
   packages: string[]
-  /** 产物内容 hash 是否变化（首次构建为 true） */
+  /** Whether the artifact content hash changed (true on the first build) */
   changed: boolean
   durationMs: number
 }
@@ -37,8 +37,8 @@ export interface MoonBitStatus {
 }
 
 /**
- * BuildScheduler：同一 moonRoot 的 moon build 串行（_build 文件锁），
- * 带 debounce、in-flight 去重、失败保留旧产物、hash 变化检测。
+ * BuildScheduler: serializes moon build for the same moonRoot (_build file lock),
+ * with debounce, in-flight deduplication, keeping old artifacts on failure, and hash-change detection.
  */
 export class BuildScheduler {
   private chain: Promise<unknown> = Promise.resolve()
@@ -54,7 +54,7 @@ export class BuildScheduler {
   private lastProfile: MoonBitProfile | null = null
   private errorCount = 0
   private lastError: MoonBuildResult | null = null
-  /** 上一轮构建是否失败：失败后恢复成功必须视为产物变化，否则错误遮罩不会消失（AC-8） */
+  /** Whether the previous build failed: recovering from failure must count as an artifact change, otherwise the error overlay never disappears (AC-8) */
   private wasFailed = false
 
   onBuild?: (result: MoonBuildResult, info: BuildEventInfo) => void
@@ -97,7 +97,7 @@ export class BuildScheduler {
     return task
   }
 
-  /** 文件变更后的 debounce 重建（§7.2 schedule）。 */
+  /** Debounced rebuild after a file change (§7.2 schedule). */
   schedule(reason: string): void {
     if (this.disposed) return
     const debounce = this.deps.options.watch === false ? 0 : this.deps.options.watch.debounce
@@ -125,7 +125,7 @@ export class BuildScheduler {
     }
   }
 
-  /** 只返回指定后端的产物，避免跨后端串用（如把 js 产物当 wasm 返回）。 */
+  /** Return only artifacts for the given backend, to avoid mixing backends (e.g. returning a js artifact as wasm). */
   getArtifact(pkgPath: string, backend: MoonBitBackend): ArtifactRecord | undefined {
     return this.artifacts.get(`${backend}|${pkgPath}`)
   }

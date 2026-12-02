@@ -47,15 +47,15 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   let devServer: ViteDevServer | undefined
   let moonRootForConfigAllow: string | undefined
 
-  /** module.name → 该模块的构建调度器 */
+  /** module.name → build scheduler for that module */
   const schedulers = new Map<string, BuildScheduler>()
-  /** 每个 environment 一份 emitFile 缓存，避免同一 wasm 重复 emit */
+  /** One emitFile cache per environment, so the same wasm is not emitted twice */
   const emitCaches = new Map<string, Map<string, string>>()
-  /** 已校验过的包，避免重复 warn */
+  /** Packages already validated, to avoid repeated warnings */
   const validated = new Set<string>()
-  /** 正在进行 hotUpdate 的模块：此时由 hotUpdate 返回受影响的模块，跳过整页刷新 */
+  /** Modules currently inside hotUpdate: hotUpdate returns the affected modules, so a full page reload is skipped */
   const hotUpdateModules = new Set<string>()
-  /** 同一模块的并发 hotUpdate 共享一次重建，避免后一次空构建覆盖变化结果 */
+  /** Concurrent hotUpdate calls for the same module share a single rebuild, so a later empty build cannot overwrite the change result */
   const hotUpdateTasks = new Map<string, Promise<string[]>>()
 
   const profileFor = (): MoonBitProfile =>
@@ -234,7 +234,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     return [...changed]
   }
 
-  /** 同一模块的并发 hotUpdate 共享一次重建，返回内容变化的包。 */
+  /** Concurrent hotUpdate calls for the same module share a single rebuild; returns the packages whose content changed. */
   function rebuildForHotUpdate(module: MoonModule): Promise<string[]> {
     const running = hotUpdateTasks.get(module.name)
     if (running) return running
@@ -250,7 +250,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     return task
   }
 
-  /** 只失效指定包相关的虚拟模块，返回节点供 Vite 做 HMR 传播。 */  function invalidatePackageModules(
+  /** Invalidate only the virtual modules related to the given packages; return the nodes for Vite to propagate HMR. */  function invalidatePackageModules(
     pkgPaths: string[],
     environment: { moduleGraph: unknown },
   ): EnvironmentModuleNode[] {
@@ -380,7 +380,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
 
       const module = project.getModule(moduleName)
       const scheduler = module ? schedulers.get(module.name) : undefined
-      // 只允许访问已登记的 artifact，不接受任意路径（§7.6）
+      // Only allow access to registered artifacts; arbitrary paths are rejected (§7.6)
       const artifact = scheduler?.getArtifact(pkgPath, 'wasm-gc')
       if (!artifact) {
         res.statusCode = 404
@@ -428,7 +428,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   function attachWatcher(server: ViteDevServer): void {
     for (const module of project.modules) server.watcher.add(module.root)
     const onChange = (file: string) => {
-      // Vite root 内的变更由 hotUpdate 处理；这里只兜底 root 外的本地依赖模块
+      // Changes inside the Vite root are handled by hotUpdate; here we only cover local dependency modules outside the root
       if (isInside(file, config.root)) return
       const module = project.findModuleForFile(file)
       if (!module || !module.workspace.isWatchedFile(file)) return

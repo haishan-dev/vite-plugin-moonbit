@@ -1,6 +1,6 @@
 import { hello, createUser, get_name, get_age } from 'itang/hello_lib/hello_mbt'
-// mooncakes 依赖经本地 moon.mod 引入，由 markdown_lib 包装包暴露 API
+// mooncakes dependencies are brought in through the local moon.mod and exposed as an API by the markdown_lib wrapper package
 import { render } from 'itang/hello_lib/markdown_lib'
 
-/** 唯一的 MoonBit 出口：页面只从这里取 MoonBit 能力。 */
+/** The sole MoonBit entry point: the page pulls all MoonBit capabilities from here. */
 export const moonbit = { hello, createUser, get_name, get_age, render }

@@ -5,10 +5,10 @@ import moonbit from '@haishan-dev/vite-plugin-moonbit'
 const BACKENDS = ['js', 'wasm', 'wasm-gc'] as const
 type Backend = (typeof BACKENDS)[number]
 
-// MoonBit 模块依赖来自 package.json 的 moonbit.dependencies，
-// 业务代码直接用 "<module>/<pkg>" 裸包名 import。
+// MoonBit module dependencies come from moonbit.dependencies in package.json;
+// application code imports them with the bare package name "<module>/<pkg>".
 export default defineConfig(({ mode }) => {
-  // 用 vite --mode js|wasm|wasm-gc 选择后端
+  // Select the backend with vite --mode js|wasm|wasm-gc
   const backend: Backend = BACKENDS.includes(mode as Backend) ? (mode as Backend) : 'js'
 
   return {
@@ -16,14 +16,14 @@ export default defineConfig(({ mode }) => {
       react(),
       moonbit({
         backend,
-        // 类型声明放进 src，随 tsconfig 的 include: ["src"] 自动生效
+        // Put type declarations in src so tsconfig's include: ["src"] picks them up automatically
         types: { outFile: 'src/moonbit-env.d.ts' },
       }),
     ],
     build: {
-      // wasm-gc 的 TLA 加载入口需要顶层 await
+      // The wasm-gc TLA loading entry needs top-level await
       target: 'esnext',
-      // 统一产物目录，按后端分子目录：dist/js、dist/wasm、dist/wasm-gc
+      // Unified output directory, split by backend: dist/js, dist/wasm, dist/wasm-gc
       outDir: `dist/${backend}`,
       emptyOutDir: true,
     },

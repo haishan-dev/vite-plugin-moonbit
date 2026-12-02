@@ -16,7 +16,7 @@ export interface InternalId {
   pkgPath?: string
 }
 
-/** id 片段编码：base64url 不含 `/`、`:`、`|`，可安全嵌入 Vite 虚拟模块 id。 */
+/** Id segment encoding: base64url contains no `/`, `:`, or `|`, so it can be safely embedded in a Vite virtual module id. */
 export function encodePart(value: string): string {
   return Buffer.from(value, 'utf8').toString('base64url')
 }
@@ -80,7 +80,7 @@ export interface RenderContext {
   artifact: ArtifactRecord
   api: PackageApi
   hash: string
-  /** 每个 environment 一份，用于 dedupe emitFile */
+  /** One per environment, used to dedupe emitFile */
   emitCache: Map<string, string>
   emitFile: (file: { type: 'asset'; name: string; source: Uint8Array }) => string
 }
@@ -89,7 +89,7 @@ function exportedNames(api: PackageApi): string[] {
   return api.exports.map((fn) => fn.exportName).filter(isJsIdentifier)
 }
 
-/** js 后端：纯 re-export；wasm-gc 后端：内联 loader（§6.2 / §6.3 / §6.4）。 */
+/** js backend: plain re-export; wasm-gc backend: inline loader (§6.2 / §6.3 / §6.4). */
 export function renderApiModule(ctx: RenderContext): string {
   const backend = ctx.artifact.backend
   if (backend === 'js') {
@@ -151,7 +151,7 @@ function devWasmUrl(moduleName: string, pkgPath: string, hash: string, base: str
   return `${prefix}/__moonbit/wasm/${encoded}.wasm?v=${hash || '0'}`
 }
 
-/** dev 用中间件 URL；build 用 emitFile + ROLLUP_FILE_URL（§6.5）。 */
+/** Middleware URL in dev; emitFile + ROLLUP_FILE_URL in build (§6.5). */
 function renderWasmUrl(ctx: RenderContext): string {
   if (ctx.command === 'serve') {
     return `const __url = ${JSON.stringify(devWasmUrl(ctx.moduleName, ctx.meta.path, ctx.hash, ctx.base))}`

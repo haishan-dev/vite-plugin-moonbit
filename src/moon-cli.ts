@@ -6,7 +6,7 @@ export interface MoonArtifact {
   package: string
   target_backend: string
   path: string
-  /** 请求该产物的包路径（由调度器填充） */
+  /** Package path that requested this artifact (filled in by the scheduler) */
   pkgPath?: string
 }
 
@@ -50,7 +50,7 @@ export function targetForBackend(backend: MoonBitBackend): string {
   }
 }
 
-/** 只允许通过 `moon build --output-json` 的 artifact 事件发现产物（D1 / DC-1）。 */
+/** Artifacts may only be discovered through the artifact events of `moon build --output-json` (D1 / DC-1). */
 export class MoonCLI {
   constructor(private readonly opts: MoonCLIOptions) {}
 
@@ -118,7 +118,7 @@ export class MoonCLI {
     }
   }
 
-  /** 读取 moon 版本（失败返回 null，仅用于 warn，不阻塞）。 */
+  /** Read the moon version (returns null on failure; used only for warnings, non-blocking). */
   async version(moonRoot: string): Promise<string | null> {
     try {
       const { code, stdout } = await this.spawnMoon(['version'], moonRoot)

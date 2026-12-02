@@ -12,7 +12,7 @@ export interface MoonBitLogger {
   error(message: string): void
 }
 
-/** 统一前缀的日志器；dev/build 均可复用，silent 时只保留 error。 */
+/** Logger with a unified prefix; reusable in both dev and build, and in silent mode only errors are kept. */
 export function createLogger(level: LogLevel, viteLogger?: ViteLogger): MoonBitLogger {
   const info = (message: string) => {
     if (level === 'silent') return
@@ -47,7 +47,7 @@ export interface MoonDiagnostic {
   context?: string
 }
 
-/** 把 moon 的 diagnostic 格式化为 `file:line:col level[code]: message`（不含日志前缀）。 */
+/** Format moon diagnostics as `file:line:col level[code]: message` (without the log prefix). */
 export function formatDiagnostics(
   diagnostics: MoonDiagnostic[],
   baseDirs: string[],
@@ -71,8 +71,9 @@ export interface BuildFailureLike {
 }
 
 /**
- * 构建失败的可读信息：优先结构化诊断；moon 的致命错误（依赖下载、路径不存在、
- * 文件锁冲突等）只写 stderr，此时直接透出 stderr，避免只剩“无诊断信息”。
+ * Readable information for a build failure: structured diagnostics take precedence; moon fatal errors
+ * (dependency download, missing path, file-lock conflicts, etc.) are only written to stderr, so stderr is
+ * surfaced directly in that case to avoid ending up with just "no diagnostic information".
  */
 export function formatBuildFailure(result: BuildFailureLike, baseDirs: string[]): string {
   if (result.diagnostics.length > 0) return formatDiagnostics(result.diagnostics, baseDirs)

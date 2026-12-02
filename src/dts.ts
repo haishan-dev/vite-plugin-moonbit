@@ -3,9 +3,9 @@ import path from 'node:path'
 import type { PackageMeta } from './workspace.js'
 
 export interface ExportedFn {
-  /** JS 侧导出名（#export_name） */
+  /** Export name on the JS side (#export_name) */
   exportName: string
-  /** MoonBit 函数名 */
+  /** MoonBit function name */
   moonName: string
   params: { name: string; type: string }[]
   ret: string
@@ -21,7 +21,7 @@ interface SourceFn {
   ret: string
 }
 
-/** mbti + 源码 #export_name → 可导出的函数列表与不透明类型集合（§11.2）。 */
+/** mbti + source #export_name → list of exportable functions and the set of opaque types (§11.2). */
 export function analyzePackage(meta: PackageMeta): PackageApi {
   const sources = readPackageSources(meta.dir)
   const joined = sources.join('\n')
@@ -180,7 +180,7 @@ function parseGeneric(type: string): GenericType {
   return { base, args: splitTopLevel(inner).map((arg) => arg.trim()) }
 }
 
-/** §11.4 mbti → TS 映射表。 */
+/** §11.4 mbti → TS mapping table. */
 export function tsType(type: string, opaqueTypes: ReadonlySet<string>): string {
   const trimmed = type.trim().replace(/^\?/, '')
   if (!trimmed) return 'unknown'
@@ -233,18 +233,18 @@ function unionWrap(type: string): string {
 }
 
 export interface DtsEntryBase {
-  /** moon.mod 的 name，如 "itang/vite-moonbit" */
+  /** The name in moon.mod, e.g. "itang/vite-moonbit" */
   moduleName: string
-  /** 相对模块根的包路径 */
+  /** Package path relative to the module root */
   pkgPath: string
 }
 
-/** js 后端复用 moon 产出的官方 d.ts；wasm-gc 后端由 mbti 生成。 */
+/** The js backend reuses the official d.ts emitted by moon; the wasm-gc backend is generated from mbti. */
 export type DtsEntry =
   | (DtsEntryBase & { kind: 'js'; declarations: string })
   | (DtsEntryBase & { kind: 'wasm-gc'; api: PackageApi })
 
-/** 生成 ambient `.d.ts`（§11.3）：按裸模块名声明，业务代码可直接 import。 */
+/** Generate the ambient `.d.ts` (§11.3): declared by bare module name so application code can import directly. */
 export function emitDts(entries: DtsEntry[], moonbitDeclarations?: string): string {
   const blocks = entries.flatMap((entry) => {
     const specifier = `${entry.moduleName}/${entry.pkgPath}`
@@ -275,7 +275,7 @@ export function emitDts(entries: DtsEntry[], moonbitDeclarations?: string): stri
   ].join('\n')
 }
 
-/** 官方 moonbit.d.ts 作为全局命名空间，供各包声明引用 MoonBit.Int 等类型。 */
+/** Wrap the official moonbit.d.ts in a global namespace so package declarations can reference types such as MoonBit.Int. */
 function emitMoonbitNamespace(source: string): string {
   const body = source
     .split(/\r?\n/)
@@ -285,7 +285,7 @@ function emitMoonbitNamespace(source: string): string {
   return ['declare namespace MoonBit {', indent(body), '}', ''].join('\n')
 }
 
-/** 官方 <pkg>.d.ts 去掉 moonbit 引用后内联到 ambient module 中。 */
+/** Inline the official <pkg>.d.ts into an ambient module after removing moonbit imports. */
 function emitJsPackageBlock(specifier: string, declarations: string): string {
   const body = declarations
     .split(/\r?\n/)
@@ -355,7 +355,7 @@ function emitPackageBlock(specifier: string, api: PackageApi): string {
   return lines.join('\n')
 }
 
-/** 写入文件，内容未变化时返回 false。 */
+/** Write the file; return false when the content is unchanged. */
 export function writeDts(file: string, content: string): boolean {
   if (fs.existsSync(file)) {
     const previous = fs.readFileSync(file, 'utf8')

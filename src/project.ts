@@ -3,22 +3,22 @@ import path from 'node:path'
 import { moonbitError, type NormalizedOptions } from './options.js'
 import { MoonWorkspace, findMoonRoot, isInside, normalizePath } from './workspace.js'
 
-/** 一个已解析的 MoonBit 模块（moon.mod 所在目录）。 */
+/** A resolved MoonBit module (the directory containing moon.mod). */
 export interface MoonModule {
-  /** moon.mod 中的 name，如 "itang/vite-moonbit" */
+  /** The name in moon.mod, e.g. "itang/vite-moonbit" */
   name: string
-  /** 模块根绝对路径 */
+  /** Absolute path of the module root */
   root: string
   workspace: MoonWorkspace
-  /** 来源说明，用于日志与报错 */
+  /** Source description, used for logs and error messages */
   source: string
 }
 
 export interface ResolvedMoonPackage {
   module: MoonModule
-  /** 相对源码根的包路径 */
+  /** Package path relative to the source root */
   pkgPath: string
-  /** 业务代码里实际书写的 import 说明符（不含 query） */
+  /** The import specifier actually written in application code (without query) */
   specifier: string
 }
 
@@ -28,12 +28,12 @@ export interface TypePackage {
 }
 
 export interface MoonProjectInit {
-  /** Vite root，用于解析 package.json 与相对路径 */
+  /** Vite root, used to resolve package.json and relative paths */
   root: string
   options: NormalizedOptions
 }
 
-/** 拆分 import 说明符的 query/hash（如 `?url`）。 */
+/** Split the query/hash from an import specifier (e.g. `?url`). */
 export function splitSpecifier(id: string): { bare: string; query: string } {
   const index = id.search(/[?#]/)
   if (index < 0) return { bare: id, query: '' }
@@ -59,7 +59,7 @@ function readMoonbitDependencies(root: string): Map<string, string> {
   return new Map(Object.entries(deps as Record<string, string>))
 }
 
-/** 仅支持本地模块：local:<path> / file:<path> / link:<path> / 相对路径。 */
+/** Only local modules are supported: local:<path> / file:<path> / link:<path> / relative path. */
 function resolveLocalSpec(spec: string): string | null {
   for (const prefix of ['local:', 'file:', 'link:']) {
     if (spec.startsWith(prefix)) return spec.slice(prefix.length)
@@ -69,8 +69,8 @@ function resolveLocalSpec(spec: string): string | null {
 }
 
 /**
- * MoonProject：读取 package.json 的 moonbit.dependencies（仅本地模块），
- * 把本地 MoonBit 模块注册进来，并把裸 import 解析为 <module>/<pkg>。
+ * MoonProject: reads moonbit.dependencies from package.json (local modules only),
+ * registers local MoonBit modules, and resolves bare imports to <module>/<pkg>.
  */
 export class MoonProject {
   readonly viteRoot: string
@@ -117,7 +117,7 @@ export class MoonProject {
     return this.byName.get(name)
   }
 
-  /** 最长模块名前缀匹配裸 import。 */
+  /** Match bare imports by the longest module-name prefix. */
   resolveImport(id: string): ResolvedMoonPackage | null {
     const { bare } = splitSpecifier(id)
     const modules = [...this.modules].sort((a, b) => b.name.length - a.name.length)
@@ -140,7 +140,7 @@ export class MoonProject {
     return null
   }
 
-  /** 运行期 import 过的包（用于 env 模块与状态展示）。 */
+  /** Packages imported at runtime (used for the env module and status display). */
   allPackages(): TypePackage[] {
     const result: TypePackage[] = []
     const seen = new Set<string>()
