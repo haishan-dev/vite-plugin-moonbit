@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { moonbit } from './moonbit'
+import { hello, createUser, get_name, get_age } from 'itang/hello_lib/hello_mbt'
+// mooncakes dependencies are brought in through the local moon.mod and exposed as an API by the markdown_lib wrapper package
+import { render } from 'itang/hello_lib/markdown_lib'
+// Module root package (moon.pkg at the source root): imported by the bare module name
+import { rootPackageBadge } from 'itang/hello_lib'
+import env from 'virtual:moonbit/env'
 
 const messages = {
   en: {
@@ -53,8 +58,8 @@ export default function App() {
   const [age, setAge] = useState(20)
   const [markdown, setMarkdown] = useState(messages.en.initialMarkdown)
   const text = messages[lang]
-  const user = moonbit.createUser(text.userName, age)
-  const html = useMemo(() => moonbit.render(markdown), [markdown])
+  const user = createUser(text.userName, age)
+  const html = useMemo(() => render(markdown), [markdown])
 
   useEffect(() => {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
@@ -98,11 +103,14 @@ export default function App() {
         </nav>
       </header>
 
-      <h1>{moonbit.hello(moonbit.get_name(user))}</h1>
-      <p id="moonbit-output">age = {moonbit.get_age(user)}</p>
+      <h1>{hello(get_name(user))}</h1>
+      <p id="moonbit-output">age = {get_age(user)}</p>
       <button id="age-increment" onClick={() => setAge((a) => a + 1)}>
         {text.ageIncrement}
       </button>
+      <p id="moonbit-root-package" className="hint">
+        {rootPackageBadge(env.backend)}
+      </p>
 
       <section className="markdown-demo">
         <h2>{text.sectionTitle}</h2>

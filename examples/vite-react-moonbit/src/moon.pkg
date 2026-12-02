@@ -1,0 +1,7 @@
+supported_targets = "+js+wasm+wasm-gc+native"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "wasm-gc": { "use-js-builtin-string": true } },
+)

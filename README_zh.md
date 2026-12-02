@@ -144,6 +144,8 @@ moonbit({
 ```
 examples/vite-react-moonbit/
 ├─ moon.mod              # 模块根，source = "src"
+├─ src/moon.pkg          # 模块根包，按 "itang/hello_lib" 引入
+├─ src/root.mbt
 ├─ src/hello_mbt/        # MoonBit 包（foreign_library）
 ├─ src/markdown_lib/     # mooncakes 包的本地包装
 └─ verify.mjs            # 自动化验收脚本

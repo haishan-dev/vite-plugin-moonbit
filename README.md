@@ -144,6 +144,8 @@ The example is maintained in the repository only and is not included in the publ
 ```
 examples/vite-react-moonbit/
 ├─ moon.mod              # module rooted here, source = "src"
+├─ src/moon.pkg          # module root package, imported as "itang/hello_lib"
+├─ src/root.mbt
 ├─ src/hello_mbt/        # MoonBit package (foreign_library)
 ├─ src/markdown_lib/     # wrapper around a mooncakes package
 └─ verify.mjs            # automated acceptance script
