@@ -250,22 +250,41 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     return task
   }
 
-  /** Invalidate only the virtual modules related to the given packages; return the nodes for Vite to propagate HMR. */  function invalidatePackageModules(
+  /**
+   * Invalidate the virtual modules of the given packages plus the built artifacts they re-export.
+   * The artifact nodes must be part of the returned list: Vite stamps them with the HMR timestamp,
+   * and the virtual api module is re-transformed with a `?t=` query on its artifact import. Without
+   * that, the browser keeps the stale artifact module (its URL is unchanged) and the edit is invisible.
+   */
+  function invalidatePackageModules(
+    moduleName: string,
     pkgPaths: string[],
-    environment: { moduleGraph: unknown },
+    environment: { name?: string; moduleGraph: unknown },
   ): EnvironmentModuleNode[] {
     const graph = environment.moduleGraph as {
       idToModuleMap?: Map<string, { id?: string | null }>
       invalidateModule?: (mod: unknown) => void
     }
     if (!graph?.idToModuleMap || !graph.invalidateModule) return []
+    const backend = resolveBackend(envNameOf(environment))
+    const scheduler = schedulers.get(moduleName)
     const wanted = new Set(pkgPaths)
+    const artifacts = new Set<string>()
+    for (const pkgPath of pkgPaths) {
+      const artifact = scheduler?.getArtifact(pkgPath, backend)
+      if (artifact) artifacts.add(normalizePath(artifact.path))
+    }
     const updated: EnvironmentModuleNode[] = []
     for (const mod of graph.idToModuleMap.values()) {
       const id = typeof mod.id === 'string' ? mod.id : ''
-      const parsed = id ? parseInternalId(id) : null
-      if (!parsed) continue
-      if (parsed.kind !== 'env' && (parsed.pkgPath === undefined || !wanted.has(parsed.pkgPath))) continue
+      if (!id) continue
+      const isArtifact = artifacts.has(normalizePath(id))
+      const parsed = isArtifact ? null : parseInternalId(id)
+      const isInternal =
+        parsed &&
+        (parsed.kind === 'env' ||
+          (parsed.pkgPath !== undefined && wanted.has(parsed.pkgPath)))
+      if (!isArtifact && !isInternal) continue
       graph.invalidateModule(mod)
       updated.push(mod as EnvironmentModuleNode)
     }
@@ -648,7 +667,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
         hotUpdateModules.delete(module.name)
       }
       if (changed.length === 0) return []
-      const updated = invalidatePackageModules(changed, this.environment)
+      const updated = invalidatePackageModules(module.name, changed, this.environment)
       if (updated.length === 0) return []
       log.info(`MoonBit hot update: ${changed.join(', ')}`)
       return updated

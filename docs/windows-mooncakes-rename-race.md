@@ -86,6 +86,8 @@ return {
 
 Vite 的 `mergeConfig` 对数组是拼接，不会覆盖用户自己配置的 `server.watch.ignored`。`.mooncakes`/`_build` 都是生成物，插件从不通过 Vite 提供它们，忽略后不影响功能。
 
+> 注意：忽略 `_build` 同时也关闭了 Vite 对产物文件的监听，所以热更新时插件会把对应的产物模块节点一并放进 `hotUpdate` 的返回列表。Vite 会给它打上 HMR 时间戳，虚拟 API 模块就会重新生成 `export * from ".../hello_mbt.js?t=..."`，浏览器才会重新加载产物；否则浏览器会复用旧的产物模块，表现为“改了 `.mbt` 页面不更新”。
+
 ### 4.2 兜底：瞬时安装失败重试
 
 仍可能有其他进程（实时扫描、索引器、其他 watcher）在安装窗口读文件，因此 `src/moon-cli.ts` 增加了有限重试：
