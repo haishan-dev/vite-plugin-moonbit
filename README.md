@@ -213,11 +213,11 @@ Examples live in the repository only and are not included in the published packa
 Development commands in this repository:
 
 ```bash
-npm install
-npm run build                                   # compile the plugin to dist/
-npm run dev -w vite-react-moonbit               # start the single-module example (js)
+npm install                                     # also builds dist/ via prepare
+npm run dev                                     # build the plugin, then start the single-module example (js)
 npm run dev:wasm-gc -w vite-moonbit-workspace   # workspace example (wasm-gc)
-npm run build:js -w vite-moonbit-roots
+npm run build:js -w vite-moonbit-roots          # multiple-roots example
+npm run build                                   # rebuild dist/ only
 npm run typecheck                               # type-check the plugin
 npm run typecheck:test                          # type-check the test suite
 npm run lint                                    # oxlint (correctness, suspicious, perf)

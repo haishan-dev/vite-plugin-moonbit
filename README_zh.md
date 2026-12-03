@@ -213,11 +213,11 @@ moonbit({
 本仓库的开发命令：
 
 ```bash
-npm install
-npm run build                                   # 编译插件到 dist/
-npm run dev -w vite-react-moonbit               # 单模块示例（js）
+npm install                                     # 通过 prepare 自动编译 dist/
+npm run dev                                     # 先构建插件，再启动单模块示例（js）
 npm run dev:wasm-gc -w vite-moonbit-workspace   # workspace 示例（wasm-gc）
-npm run build:js -w vite-moonbit-roots
+npm run build:js -w vite-moonbit-roots          # 多 roots 示例
+npm run build                                   # 仅重新编译 dist/
 npm run typecheck                               # 插件类型检查
 npm run typecheck:test                          # 测试代码类型检查
 npm run lint                                    # oxlint（correctness / suspicious / perf）
