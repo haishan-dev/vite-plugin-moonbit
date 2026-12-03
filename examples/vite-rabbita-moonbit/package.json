@@ -1,0 +1,19 @@
+{
+  "name": "vite-rabbita-moonbit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@haishan-dev/vite-plugin-moonbit": "file:../.."
+  },
+  "devDependencies": {
+    "typescript": "7.1.0-beta",
+    "vite": "^8.4.0"
+  }
+}

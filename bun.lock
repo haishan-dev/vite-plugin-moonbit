@@ -37,6 +37,17 @@
         "vite": "^8.4.0",
       },
     },
+    "examples/vite-rabbita-moonbit": {
+      "name": "vite-rabbita-moonbit",
+      "version": "0.1.0",
+      "dependencies": {
+        "@haishan-dev/vite-plugin-moonbit": "file:../..",
+      },
+      "devDependencies": {
+        "typescript": "7.1.0-beta",
+        "vite": "^8.4.0",
+      },
+    },
     "examples/vite-react-moonbit": {
       "name": "vite-react-moonbit",
       "version": "0.1.0",
@@ -283,6 +294,8 @@
     "vite-moonbit-roots": ["vite-moonbit-roots@workspace:examples/vite-moonbit-roots"],
 
     "vite-moonbit-workspace": ["vite-moonbit-workspace@workspace:examples/vite-moonbit-workspace"],
+
+    "vite-rabbita-moonbit": ["vite-rabbita-moonbit@workspace:examples/vite-rabbita-moonbit"],
 
     "vite-react-moonbit": ["vite-react-moonbit@workspace:examples/vite-react-moonbit"],
 

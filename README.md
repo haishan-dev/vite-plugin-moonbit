@@ -209,6 +209,7 @@ Examples live in the repository only and are not included in the published packa
 | [vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit) | Single module; root package, subpackages, mooncakes wrapper, React UI |
 | [vite-moonbit-workspace](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-workspace) | `moon.work` with `"."` (root module) + a member module |
 | [vite-moonbit-roots](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-roots) | Multiple `roots`; imports a module outside the main module tree |
+| [vite-rabbita-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-rabbita-moonbit) | [Rabbita](https://github.com/moonbit-community/rabbita) counter mounted from TS via a `foreign_library` wrapper; js backend only |
 
 Development commands in this repository:
 

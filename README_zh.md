@@ -209,6 +209,7 @@ moonbit({
 | [vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit) | 单模块；根包、子包、mooncakes 包装包、React UI |
 | [vite-moonbit-workspace](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-workspace) | `moon.work`，`"."` 根模块 + 成员模块 |
 | [vite-moonbit-roots](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-roots) | 多 `roots`；引入主模块树之外的模块 |
+| [vite-rabbita-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-rabbita-moonbit) | [Rabbita](https://github.com/moonbit-community/rabbita) 计数器；通过 `foreign_library` 包装由 TS 挂载，仅 js backend |
 
 本仓库的开发命令：
 

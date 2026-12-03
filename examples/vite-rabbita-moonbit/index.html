@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>vite-plugin-moonbit · Rabbita</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.75rem;
+        background: #0f1115;
+        color: #e6e6e6;
+      }
+
+      header {
+        text-align: center;
+      }
+
+      header h1 {
+        margin: 0 0 0.35rem;
+        font-size: 0.95rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8b95a7;
+      }
+
+      header p {
+        margin: 0;
+        font-size: 0.85rem;
+        color: #6e7787;
+      }
+
+      #app {
+        text-align: center;
+      }
+
+      #app h1 {
+        margin: 0 0 1rem;
+        font-size: 3rem;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #app button {
+        width: 3rem;
+        height: 3rem;
+        margin: 0 0.35rem;
+        border: 1px solid #2f3542;
+        border-radius: 0.75rem;
+        background: #1b1f27;
+        color: inherit;
+        font-size: 1.25rem;
+        cursor: pointer;
+      }
+
+      #app button:hover {
+        background: #262c37;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>vite-plugin-moonbit</h1>
+      <p>Rabbita counter · MoonBit compiled to JavaScript</p>
+    </header>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

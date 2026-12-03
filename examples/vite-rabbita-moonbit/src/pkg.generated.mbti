@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "example/rabbita_counter"
+
+// Values
+pub fn mount_app() -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
