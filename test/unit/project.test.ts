@@ -5,10 +5,10 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { normalizeOptions } from '../../src/options.js'
 import { MoonProject, splitSpecifier } from '../../src/project.js'
 
-const roots: string[] = []
+const dirs: string[] = []
 function createProjectDir(files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-proj-'))
-  roots.push(dir)
+  dirs.push(dir)
   for (const [rel, content] of Object.entries(files)) {
     const file = path.join(dir, rel)
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -17,12 +17,11 @@ function createProjectDir(files: Record<string, string>): string {
   return dir
 }
 afterAll(() => {
-  for (const dir of roots) fs.rmSync(dir, { recursive: true, force: true })
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true })
 })
 
 const baseFiles: Record<string, string> = {
   'moon.mod': 'name = "itang/hello_lib"\nsource = "src"\n',
-  'package.json': JSON.stringify({ moonbit: { dependencies: { 'itang/hello_lib': 'local:.' } } }),
   'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
   'src/hello_mbt/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
   'src/lib/moon.pkg': '\n',
@@ -40,7 +39,7 @@ describe('MoonProject', () => {
   const dir = createProjectDir(baseFiles)
   const project = new MoonProject({ root: dir, options: normalizeOptions() })
 
-  it('注册 package.json 中的本地模块', () => {
+  it('从 moon.mod 自动发现模块（无需 package.json）', () => {
     expect(project.modules).toHaveLength(1)
     expect(project.modules[0]?.name).toBe('itang/hello_lib')
     expect(project.modules[0]?.root).toBe(dir)
@@ -64,7 +63,7 @@ describe('MoonProject', () => {
   })
 
   it('allPackages 只包含 foreign_library', () => {
-    expect(project.allPackages().map((entry) => entry.pkgPath).sort()).toEqual([
+    expect(project.allPackages().map((entry) => entry.pkgPath).toSorted()).toEqual([
       '',
       'hello_mbt',
     ])
@@ -77,29 +76,99 @@ describe('MoonProject', () => {
     expect(project.isMoonSource(path.join(dir, 'src', 'hello_mbt', 'hello.mbt'))).toBe(true)
     expect(project.isMoonSource(path.join(dir, 'src', 'App.tsx'))).toBe(false)
     expect(project.moduleRoots()).toEqual([dir])
+    expect(project.unitRoots()).toEqual([dir])
+  })
+})
+
+describe('MoonProject workspace 发现', () => {
+  it('moon.work 的成员共享 workspace 构建根，根模块通过 "." 注册', () => {
+    const dir = createProjectDir({
+      'moon.work': 'members = [".", "./mod_b"]\n',
+      'moon.mod': 'name = "poc/root"\nsource = "src"\n',
+      'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+      'mod_b/moon.mod': 'name = "poc/b"\nsource = "src"\n',
+      'mod_b/src/foo/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+    })
+    const project = new MoonProject({ root: dir, options: normalizeOptions() })
+    expect(project.modules.map((module) => module.name).toSorted()).toEqual(['poc/b', 'poc/root'])
+    expect(project.unitRoots()).toEqual([dir])
+    expect(project.getModule('poc/b')?.workspace.buildArg(dir, 'foo')).toBe('mod_b/src/foo')
+    expect(project.getModule('poc/root')?.workspace.buildArg(dir, '')).toBe('src')
+  })
+
+  it('workspace 根 moon.mod 未列入 members 时给出警告', () => {
+    const dir = createProjectDir({
+      'moon.work': 'members = ["./mod_b"]\n',
+      'moon.mod': 'name = "poc/root"\nsource = "src"\n',
+      'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+      'mod_b/moon.mod': 'name = "poc/b"\nsource = "src"\n',
+      'mod_b/src/foo/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+    })
+    const project = new MoonProject({ root: dir, options: normalizeOptions() })
+    expect(project.modules.map((module) => module.name)).toEqual(['poc/b'])
+    expect(project.warnings[0]).toMatch(/does not list "\." in members/)
+  })
+})
+
+describe('MoonProject 多 roots', () => {
+  it('合并多个 roots 发现的模块', () => {
+    const dir = createProjectDir({
+      'moon.mod': 'name = "demo/app"\nsource = "src"\n',
+      'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+      'external/moon.mod': 'name = "demo/external"\nsource = "src"\n',
+      'external/src/extra/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+    })
+    const project = new MoonProject({
+      root: dir,
+      options: normalizeOptions({ roots: ['.', './external'] }),
+    })
+    expect(project.modules.map((module) => module.name).toSorted()).toEqual([
+      'demo/app',
+      'demo/external',
+    ])
+    expect(project.getModule('demo/external')?.unit.root).toBe(path.join(dir, 'external'))
+  })
+
+  it('根模块 source="." 时不把成员模块的包算进根模块', () => {
+    const dir = createProjectDir({
+      'moon.work': 'members = [".", "./mod_b"]\n',
+      'moon.mod': 'name = "demo/root"\n',
+      'moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+      'mod_b/moon.mod': 'name = "demo/b"\nsource = "src"\n',
+      'mod_b/src/foo/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
+    })
+    const project = new MoonProject({ root: dir, options: normalizeOptions() })
+    expect(
+      project.getModule('demo/root')?.workspace.listPackages().map((pkg) => pkg.path),
+    ).toEqual([''])
   })
 })
 
 describe('MoonProject 校验', () => {
-  it('依赖名与 moon.mod 不一致时报错', () => {
-    const dir = createProjectDir({
-      'moon.mod': 'name = "actually/other"\nsource = "src"\n',
-      'package.json': JSON.stringify({ moonbit: { dependencies: { 'itang/hello_lib': 'local:.' } } }),
-      'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
-    })
+  it('找不到 moon.work / moon.mod 时报错', () => {
+    const dir = createProjectDir({})
     expect(() => new MoonProject({ root: dir, options: normalizeOptions() })).toThrow(
-      /must be identical/,
+      /Could not find moon.work or moon.mod/,
     )
   })
 
-  it('拒绝非本地依赖', () => {
+  it('向上查找不越过仓库根', () => {
+    const dir = createProjectDir({ '.git/HEAD': 'ref: refs/heads/main\n' })
+    const child = path.join(dir, 'app')
+    fs.mkdirSync(child)
+    expect(() => new MoonProject({ root: child, options: normalizeOptions() })).toThrow(
+      /Could not find moon.work or moon.mod/,
+    )
+  })
+
+  it('moon.work 成员缺少 moon.mod 时报错', () => {
     const dir = createProjectDir({
-      'moon.mod': 'name = "itang/hello_lib"\nsource = "src"\n',
-      'package.json': JSON.stringify({ moonbit: { dependencies: { 'itang/hello_lib': 'mooncakes:1.0.0' } } }),
+      'moon.work': 'members = ["./missing"]\n',
+      'moon.mod': 'name = "demo/root"\nsource = "src"\n',
       'src/moon.pkg': 'pkgtype(kind: "foreign_library")\n',
     })
     expect(() => new MoonProject({ root: dir, options: normalizeOptions() })).toThrow(
-      /only supports local paths/,
+      /does not contain moon\.mod/,
     )
   })
 })

@@ -5,7 +5,7 @@ import moonbit from '@haishan-dev/vite-plugin-moonbit'
 const BACKENDS = ['js', 'wasm', 'wasm-gc'] as const
 type Backend = (typeof BACKENDS)[number]
 
-// MoonBit module dependencies come from moonbit.dependencies in package.json;
+// MoonBit modules are discovered automatically from moon.work / moon.mod;
 // application code imports them with the bare package name "<module>/<pkg>".
 export default defineConfig(({ mode }) => {
   // Select the backend with vite --mode js|wasm|wasm-gc

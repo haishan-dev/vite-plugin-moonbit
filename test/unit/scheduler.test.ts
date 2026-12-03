@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { normalizeOptions } from '../../src/options.js'
 import type { MoonBitLogger } from '../../src/logger.js'
 import type { MoonBuildResult, MoonCLI } from '../../src/moon-cli.js'
-import type { MoonWorkspace } from '../../src/workspace.js'
+import type { MoonModule } from '../../src/project.js'
 import { BuildScheduler } from '../../src/scheduler.js'
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-sched-'))
@@ -55,15 +55,20 @@ class FakeCLI {
   }
 }
 
-function makeScheduler(cli: FakeCLI): BuildScheduler {
-  const workspace = {
-    moonRoot: tempDir,
-    buildPath: (pkgPath: string) => pkgPath,
+const module = {
+  name: 'itang/hello_lib',
+  root: tempDir,
+  unit: { root: tempDir, modules: [] },
+  workspace: {
+    buildArg: (_buildRoot: string, pkgPath: string) => pkgPath,
     packageId: (pkgPath: string) => `itang/hello_lib/${pkgPath}`,
-  } as unknown as MoonWorkspace
+  },
+} as unknown as MoonModule
+
+function makeScheduler(cli: FakeCLI): BuildScheduler {
   return new BuildScheduler({
     cli: cli as unknown as MoonCLI,
-    ws: workspace,
+    unit: module.unit,
     options: normalizeOptions(),
     log,
   })
@@ -75,8 +80,8 @@ describe('BuildScheduler', () => {
     cli.setDelay(10)
     const scheduler = makeScheduler(cli)
     await Promise.all([
-      scheduler.ensure('js', 'debug', ['a']),
-      scheduler.ensure('wasm-gc', 'debug', ['a']),
+      scheduler.ensure(module, 'js', 'debug', ['a']),
+      scheduler.ensure(module, 'wasm-gc', 'debug', ['a']),
     ])
     expect(cli.calls.map((call) => call.backend)).toEqual(['js', 'wasm-gc'])
     expect(cli.maxActive).toBe(1)
@@ -85,8 +90,8 @@ describe('BuildScheduler', () => {
   it('同一 target 的成功结果被缓存', async () => {
     const cli = new FakeCLI()
     const scheduler = makeScheduler(cli)
-    await scheduler.ensure('js', 'debug', ['a'])
-    await scheduler.ensure('js', 'debug', ['a'])
+    await scheduler.ensure(module, 'js', 'debug', ['a'])
+    await scheduler.ensure(module, 'js', 'debug', ['a'])
     expect(cli.calls).toHaveLength(1)
   })
 
@@ -97,7 +102,7 @@ describe('BuildScheduler', () => {
     scheduler.onBuild = (_result, info) => infos.push(info.changed)
 
     fs.writeFileSync(artifactFile, 'v1')
-    await scheduler.ensure('js', 'debug', ['a'])
+    await scheduler.ensure(module, 'js', 'debug', ['a'])
     fs.writeFileSync(artifactFile, 'v2')
     await scheduler.rebuildAll()
     await scheduler.rebuildAll()
@@ -111,8 +116,8 @@ describe('BuildScheduler', () => {
     const errors: MoonBuildResult[] = []
     scheduler.onError = (failed) => errors.push(failed)
 
-    await scheduler.ensure('js', 'debug', ['a'])
-    expect(scheduler.getArtifact('a', 'js')?.path).toBe(artifactFile)
+    await scheduler.ensure(module, 'js', 'debug', ['a'])
+    expect(scheduler.getArtifact('itang/hello_lib', 'a', 'js')?.path).toBe(artifactFile)
 
     cli.push(
       result({
@@ -126,13 +131,13 @@ describe('BuildScheduler', () => {
 
     expect(errors).toHaveLength(1)
     expect(scheduler.status().errors).toBe(1)
-    expect(scheduler.getArtifact('a', 'js')?.path).toBe(artifactFile)
+    expect(scheduler.getArtifact('itang/hello_lib', 'a', 'js')?.path).toBe(artifactFile)
   })
 
   it('dispose 后拒绝新的构建', async () => {
     const cli = new FakeCLI()
     const scheduler = makeScheduler(cli)
     scheduler.dispose()
-    await expect(scheduler.ensure('js', 'debug', ['a'])).rejects.toThrow(/disposed/)
+    await expect(scheduler.ensure(module, 'js', 'debug', ['a'])).rejects.toThrow(/disposed/)
   })
 })

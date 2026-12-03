@@ -1,0 +1,18 @@
+{
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "no-await-in-loop": "off",
+    "unicorn/consistent-function-scoping": "off"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/_build/**",
+    "**/.mooncakes/**",
+    "**/moonbit-env.d.ts",
+    "node_modules/**"
+  ]
+}

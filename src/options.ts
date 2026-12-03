@@ -16,8 +16,12 @@ export interface MoonBitWasmOptions {
 }
 
 export interface MoonBitOptions {
-  /** Moon module root (containing moon.mod). Defaults to searching upward from the Vite root */
-  projectRoot?: string
+  /**
+   * Candidate project roots, relative to the Vite root (absolute paths are also accepted).
+   * Defaults to ['.']. Each root is searched upward (bounded by the repository root) for
+   * moon.work / moon.mod.
+   */
+  roots?: string[]
 
   /** Global default backend, defaults to 'js'; 'auto' = wasm-gc on the client, js for SSR/Node */
   backend?: MoonBitBackend | 'auto'
@@ -51,7 +55,7 @@ export interface MoonBitOptions {
 }
 
 export interface NormalizedOptions {
-  projectRoot?: string
+  roots: string[]
   backend: MoonBitBackend | 'auto'
   profile: { dev: MoonBitProfile; build: MoonBitProfile }
   moonBin: string
@@ -125,8 +129,17 @@ export function normalizeOptions(raw?: MoonBitOptions): NormalizedOptions {
     throw moonbitError('options.watch.debounce must not be negative')
   }
 
+  const roots = input.roots ?? ['.']
+  if (
+    !Array.isArray(roots) ||
+    roots.length === 0 ||
+    roots.some((root) => typeof root !== 'string' || root.trim() === '')
+  ) {
+    throw moonbitError('options.roots must be a non-empty array of directory paths')
+  }
+
   return {
-    projectRoot: input.projectRoot ? input.projectRoot : undefined,
+    roots,
     backend,
     profile,
     moonBin: input.moonBin ?? 'moon',

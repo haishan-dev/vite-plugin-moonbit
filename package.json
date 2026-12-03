@@ -1,6 +1,6 @@
 {
   "name": "@haishan-dev/vite-plugin-moonbit",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Vite plugin for MoonBit: import MoonBit packages in TS/JS, build to wasm-gc or js",
   "license": "MIT",
   "keywords": [
@@ -55,13 +55,16 @@
     "test:integration": "npm run build && vitest run --project integration",
     "test:watch": "vitest --project unit",
     "typecheck:test": "tsc -p tsconfig.test.json --noEmit",
-    "verify": "npm run test"
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "verify": "npm run lint && npm run test"
   },
   "peerDependencies": {
     "vite": ">=6.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "oxlint": "^1.96.0",
     "typescript": "7.1.0-beta",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

@@ -2,13 +2,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { MoonWorkspace, findMoonRoot } from '../../src/workspace.js'
+import { MoonWorkspace } from '../../src/workspace.js'
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-ws-'))
-const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vite-moonbit-empty-'))
 afterAll(() => {
   fs.rmSync(tempDir, { recursive: true, force: true })
-  fs.rmSync(emptyDir, { recursive: true, force: true })
 })
 
 function write(rel: string, content: string): void {
@@ -30,7 +28,7 @@ write('src/.mooncakes/dep/moon.pkg', '\n')
 write('src/node_modules/dep/moon.pkg', '\n')
 
 describe('MoonWorkspace', () => {
-  const workspace = new MoonWorkspace({ root: tempDir })
+  const workspace = new MoonWorkspace({ moonRoot: tempDir })
 
   it('解析 moon.mod 的名称与 source', () => {
     expect(workspace.moonRoot).toBe(tempDir)
@@ -38,9 +36,10 @@ describe('MoonWorkspace', () => {
     expect(workspace.sourceRoot).toBe(path.join(tempDir, 'src'))
   })
 
-  it('packageDir / buildPath / packageId', () => {
+  it('packageDir / buildArg / packageId', () => {
     expect(workspace.packageDir('hello_mbt')).toBe(path.join(tempDir, 'src', 'hello_mbt'))
-    expect(workspace.buildPath('hello_mbt')).toBe('src/hello_mbt')
+    expect(workspace.buildArg(tempDir, 'hello_mbt')).toBe('src/hello_mbt')
+    expect(workspace.buildArg(tempDir, '')).toBe('src')
     expect(workspace.packageId('hello_mbt')).toBe('itang/hello_lib/hello_mbt')
     expect(workspace.packageId('')).toBe('itang/hello_lib')
   })
@@ -78,15 +77,5 @@ describe('MoonWorkspace', () => {
     expect(workspace.isWatchedFile(path.join(tempDir, 'moon.mod'))).toBe(true)
     expect(workspace.isWatchedFile(path.join(tempDir, 'src', 'moon.pkg'))).toBe(true)
     expect(workspace.isWatchedFile(path.join(tempDir, 'src', 'hello_mbt', 'notes.txt'))).toBe(false)
-  })
-})
-
-describe('findMoonRoot', () => {
-  it('从子目录向上查找 moon.mod', () => {
-    expect(findMoonRoot(path.join(tempDir, 'src', 'hello_mbt'))).toBe(tempDir)
-  })
-
-  it('找不到时给出可操作的错误', () => {
-    expect(() => findMoonRoot(emptyDir)).toThrow(/Could not find moon.mod/)
   })
 })

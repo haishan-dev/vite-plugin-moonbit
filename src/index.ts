@@ -45,9 +45,9 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   let cli: MoonCLI
   let log: MoonBitLogger = createLogger('info')
   let devServer: ViteDevServer | undefined
-  let moonRootForConfigAllow: string | undefined
+  let warnedSharedDeclarations = false
 
-  /** module.name → build scheduler for that module */
+  /** build unit root → scheduler (one shared _build per workspace) */
   const schedulers = new Map<string, BuildScheduler>()
   /** One emitFile cache per environment, so the same wasm is not emitted twice */
   const emitCaches = new Map<string, Map<string, string>>()
@@ -62,9 +62,9 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     config.command === 'build' ? options.profile.build : options.profile.dev
 
   function schedulerFor(module: MoonModule): BuildScheduler {
-    let scheduler = schedulers.get(module.name)
+    let scheduler = schedulers.get(module.unit.root)
     if (scheduler) return scheduler
-    scheduler = new BuildScheduler({ cli, ws: module.workspace, options, log })
+    scheduler = new BuildScheduler({ cli, unit: module.unit, options, log })
     scheduler.onBuild = (_result, info) => {
       if (
         config.command === 'serve' &&
@@ -83,7 +83,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       log.error(formatBuildFailure(result, [module.root, config.root]))
       if (devServer) sendErrorOverlay(result)
     }
-    schedulers.set(module.name, scheduler)
+    schedulers.set(module.unit.root, scheduler)
     return scheduler
   }
 
@@ -118,7 +118,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   ): Promise<MoonBuildResult> {
     const backend = resolveBackend(envName)
     validateOnce(module, pkgPath, backend)
-    return schedulerFor(module).ensure(backend, profileFor(), [pkgPath])
+    return schedulerFor(module).ensure(module, backend, profileFor(), [pkgPath])
   }
 
   function typesOutFile(): string {
@@ -141,14 +141,24 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     try {
       for (const entry of project.allPackages()) {
         if (backend === 'js') {
-          const artifact = schedulers.get(entry.module.name)?.getArtifact(entry.pkgPath, 'js')
+          const artifact = schedulers
+            .get(entry.module.unit.root)
+            ?.getArtifact(entry.module.name, entry.pkgPath, 'js')
           const dtsFile = artifact ? artifact.path.replace(/\.js$/, '.d.ts') : ''
           const moonbitFile = dtsFile ? path.join(path.dirname(dtsFile), 'moonbit.d.ts') : ''
           if (!dtsFile || !fs.existsSync(dtsFile) || !fs.existsSync(moonbitFile)) {
             skipped += 1
             continue
           }
-          moonbitDeclarations ??= fs.readFileSync(moonbitFile, 'utf8')
+          const declarations = fs.readFileSync(moonbitFile, 'utf8')
+          if (moonbitDeclarations === undefined) {
+            moonbitDeclarations = declarations
+          } else if (moonbitDeclarations !== declarations && !warnedSharedDeclarations) {
+            warnedSharedDeclarations = true
+            log.warn(
+              'Multiple modules produced different moonbit.d.ts runtime declarations; using the first one. Align moon versions if imports fail.',
+            )
+          }
           entries.push({
             kind: 'js',
             moduleName: entry.module.name,
@@ -215,10 +225,10 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   function hashSnapshot(): Map<string, string> {
     const snapshot = new Map<string, string>()
     for (const entry of project.allPackages()) {
-      const scheduler = schedulers.get(entry.module.name)
+      const scheduler = schedulers.get(entry.module.unit.root)
       if (!scheduler) continue
       for (const backend of ['js', 'wasm-gc'] as const) {
-        const hash = scheduler.getHash(entry.pkgPath, backend)
+        const hash = scheduler.getHash(entry.module.name, entry.pkgPath, backend)
         if (hash) snapshot.set(`${entry.module.name}|${entry.pkgPath}|${backend}`, hash)
       }
     }
@@ -267,11 +277,12 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     }
     if (!graph?.idToModuleMap || !graph.invalidateModule) return []
     const backend = resolveBackend(envNameOf(environment))
-    const scheduler = schedulers.get(moduleName)
+    const module = project.getModule(moduleName)
+    const scheduler = module ? schedulers.get(module.unit.root) : undefined
     const wanted = new Set(pkgPaths)
     const artifacts = new Set<string>()
     for (const pkgPath of pkgPaths) {
-      const artifact = scheduler?.getArtifact(pkgPath, backend)
+      const artifact = scheduler?.getArtifact(moduleName, pkgPath, backend)
       if (artifact) artifacts.add(normalizePath(artifact.path))
     }
     const updated: EnvironmentModuleNode[] = []
@@ -298,7 +309,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   }
 
   function moduleBaseDirs(): string[] {
-    return [...project.moduleRoots(), config.root]
+    return [...new Set([...project.unitRoots(), ...project.moduleRoots(), config.root])]
   }
 
   function checkTsconfigInclude(): void {
@@ -398,15 +409,15 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       }
 
       const module = project.getModule(moduleName)
-      const scheduler = module ? schedulers.get(module.name) : undefined
+      const scheduler = module ? schedulers.get(module.unit.root) : undefined
       // Only allow access to registered artifacts; arbitrary paths are rejected (§7.6)
-      const artifact = scheduler?.getArtifact(pkgPath, 'wasm-gc')
+      const artifact = scheduler?.getArtifact(moduleName, pkgPath, 'wasm-gc')
       if (!artifact) {
         res.statusCode = 404
         res.end(`[vite-plugin-moonbit] Unregistered wasm artifact: ${packageSpecifier(moduleName, pkgPath)}`)
         return
       }
-      const hash = scheduler?.getHash(pkgPath, 'wasm-gc') ?? '0'
+      const hash = scheduler?.getHash(moduleName, pkgPath, 'wasm-gc') ?? '0'
       const etag = `"${hash}"`
       if (req.headers['if-none-match'] === etag) {
         res.statusCode = 304
@@ -445,7 +456,9 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
   }
 
   function attachWatcher(server: ViteDevServer): void {
-    for (const module of project.modules) server.watcher.add(module.root)
+    for (const root of new Set([...project.unitRoots(), ...project.moduleRoots()])) {
+      server.watcher.add(root)
+    }
     const onChange = (file: string) => {
       // Changes inside the Vite root are handled by hotUpdate; here we only cover local dependency modules outside the root
       if (isInside(file, config.root)) return
@@ -475,9 +488,8 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
     config(userConfig) {
       const root = userConfig.root ? path.resolve(userConfig.root) : process.cwd()
       getProject(root)
-      moonRootForConfigAllow = project.moduleRoots()[0]
       const allow = userConfig.server?.fs?.allow ?? []
-      const extra = [...project.moduleRoots()]
+      const extra = [...new Set([...project.unitRoots(), ...project.moduleRoots()])]
       if (options.targetDir) extra.push(options.targetDir)
       const merged = [...new Set([...allow, ...extra])]
 
@@ -509,7 +521,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       config = resolved
       log = createLogger(options.logLevel, resolved.logger)
       getProject(resolved.root)
-      if (!moonRootForConfigAllow) moonRootForConfigAllow = project.moduleRoots()[0]
+      for (const warning of project.warnings) log.warn(warning)
 
       cli = new MoonCLI({
         moonBin: options.moonBin,
@@ -523,7 +535,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       warnEmptyExports()
       checkTsconfigInclude()
 
-      const firstRoot = project.moduleRoots()[0] ?? resolved.root
+      const firstRoot = project.unitRoots()[0] ?? project.moduleRoots()[0] ?? resolved.root
       void cli.version(firstRoot).then((version) => {
         if (MoonCLI.isOlderVersion(version)) {
           log.warn(
@@ -556,7 +568,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
             throw moonbitError(formatBuildFailure(result, moduleBaseDirs()))
           }
           const backend = resolveBackend(envName)
-          const record = schedulerFor(module).getArtifact(artifact.pkgPath, backend)
+          const record = schedulerFor(module).getArtifact(module.name, artifact.pkgPath, backend)
           if (!record) {
             throw moonbitError(
               `No ${backend} artifact found for package "${packageSpecifier(artifact.moduleName, artifact.pkgPath)}"`,
@@ -585,7 +597,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
           packages.push(specifier)
           const backend = resolveBackend(envName)
           hashes[specifier] =
-            schedulers.get(entry.module.name)?.getHash(entry.pkgPath, backend) ?? ''
+            schedulers.get(entry.module.unit.root)?.getHash(entry.module.name, entry.pkgPath, backend) ?? ''
         }
         return renderEnvModule({
           backend: resolveBackend(envName),
@@ -606,7 +618,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       writeTypes()
       const backend = resolveBackend(envName)
       const scheduler = schedulerFor(module)
-      const artifact = scheduler.getArtifact(pkgPath, backend)
+      const artifact = scheduler.getArtifact(module.name, pkgPath, backend)
       if (!artifact) {
         throw moonbitError(
           `No ${backend} artifact found for package "${packageSpecifier(module.name, pkgPath)}"; make sure moon build succeeds and the package uses pkgtype(kind: "foreign_library")`,
@@ -633,7 +645,7 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
         meta: module.workspace.packageMeta(pkgPath),
         artifact,
         api: analyzePackage(module.workspace.packageMeta(pkgPath)),
-        hash: scheduler.getHash(pkgPath, backend) ?? '0',
+        hash: scheduler.getHash(module.name, pkgPath, backend) ?? '0',
         emitCache: cache,
         emitFile: (file: { type: 'asset'; name: string; source: Uint8Array }): string =>
           this.emitFile(file),
@@ -677,12 +689,12 @@ export default function moonbit(rawOptions?: MoonBitOptions): Plugin {
       const envName = envNameOf(this.environment)
       const packages = project.allPackages().map((entry) => {
         const backend = resolveBackend(envName)
-        const scheduler = schedulers.get(entry.module.name)
-        const artifact = scheduler?.getArtifact(entry.pkgPath, backend)
+        const scheduler = schedulers.get(entry.module.unit.root)
+        const artifact = scheduler?.getArtifact(entry.module.name, entry.pkgPath, backend)
         return {
           path: packageSpecifier(entry.module.name, entry.pkgPath),
           backend,
-          hash: scheduler?.getHash(entry.pkgPath, backend) ?? null,
+          hash: scheduler?.getHash(entry.module.name, entry.pkgPath, backend) ?? null,
           artifact: artifact ? normalizePath(path.relative(entry.module.root, artifact.path)) : null,
         }
       })

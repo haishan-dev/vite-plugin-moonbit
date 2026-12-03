@@ -19,6 +19,16 @@ describe('normalizeOptions', () => {
     })
     expect(options.timeout).toBe(120_000)
     expect(options.logLevel).toBe('info')
+    expect(options.roots).toEqual(['.'])
+  })
+
+  it('接受 roots，拒绝空数组或空路径', () => {
+    expect(normalizeOptions({ roots: ['..', 'packages/a'] }).roots).toEqual([
+      '..',
+      'packages/a',
+    ])
+    expect(() => normalizeOptions({ roots: [] })).toThrow(/options\.roots/)
+    expect(() => normalizeOptions({ roots: ['  '] })).toThrow(/options\.roots/)
   })
 
   it('接受字符串 profile 与对象 profile', () => {

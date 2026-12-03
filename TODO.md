@@ -49,12 +49,12 @@
 
 ### 3. mooncakes 依赖可直接使用
 
-**现状**：只支持 `package.json` 中的本地模块；引入第三方库必须手写包装包。
+**现状**：本地模块已改为从 `moon.work` / `moon.mod` 自动发现，不再读取 `package.json`；mooncakes 包仍需手写 `foreign_library` 包装包才能暴露给 TS/JS。
 
-**方向（二选一）**
+**方向**
 
-- 从 `moon.mod` / `.mooncakes` 发现依赖包，允许直接 import；
-- 或 `moonbit.dependencies` 接受 registry 名，插件解析到本地缓存。
+- 从 `.mooncakes` 自动识别可用的 `foreign_library` 包，允许直接 import；
+- 或为 mooncakes 依赖自动生成包装包。
 
 **验收**
 

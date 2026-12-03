@@ -39,19 +39,22 @@ export default defineConfig({
 })
 ```
 
-Declare local MoonBit modules in `package.json` (these are not npm dependencies):
+MoonBit modules are discovered automatically from `moon.work` / `moon.mod`; there is nothing to declare in `package.json`.
 
-```json
-{
-  "moonbit": {
-    "dependencies": {
-      "itang/hello_lib": "local:."
-    }
-  }
-}
+- Single module: run Vite in the module root (or a subdirectory), no configuration needed.
+- Workspace: add a `moon.work` listing members. `"."` is supported for a module at the workspace root:
+
+```toml
+members = [".", "./mod_greeter"]
 ```
 
-Then import them by `<module>/<package>`:
+- Modules outside the Vite root (or not reachable from the default search root): list them explicitly with `roots`, relative to the Vite root:
+
+```ts
+moonbit({ roots: ['.', '../shared'] })
+```
+
+Each root is searched upward for `moon.work` / `moon.mod`, bounded by the repository root (nearest `.git`). Then import packages by `<module>/<package>`:
 
 ```ts
 import { hello } from 'itang/hello_lib/hello_mbt'
@@ -68,9 +71,67 @@ Notes:
 - A package must be a `foreign_library` and export functions via `#export_name` to be importable. This is a MoonBit toolchain constraint, not a plugin setting: the `js` artifact only exports `#export_name` functions, and plain `library` packages produce no standalone `.js` output.
 - mooncakes dependencies (e.g. `riantr/moonbit_markdown`) belong in `moon.mod`. To expose their APIs to TS/JS, add a local `foreign_library` wrapper package, such as `src/markdown_lib` in the example.
 
+## Module discovery
+
+The plugin resolves modules once when Vite starts:
+
+```text
+options.roots (default: ['.'], relative to the Vite root)
+        │
+        ▼
+resolve every root; merge the results by module directory
+        │
+        ▼
+for each root: walk upward, bounded by the repository root (nearest .git)
+        │
+        ├─ moon.work found
+        │     ├─ parse members = [".", "./mod_a", ...]
+        │     ├─ every member directory must contain moon.mod
+        │     ├─ "." registers the workspace root as a module too
+        │     ├─ nearest moon.mod is missing, is the workspace root, or is a member?
+        │     │     └─ yes → register all members; build cwd = workspace root
+        │     └─ no  → fall back to that nearest moon.mod
+        │
+        ├─ moon.mod found
+        │     └─ register one module; build cwd = module root
+        │
+        └─ neither
+              └─ error with the searched range
+```
+
+| Situation | Result | Build cwd |
+| --- | --- | --- |
+| `moon.mod` only | Single module | Module root |
+| `moon.work`, nearest `moon.mod` is a member | All members | Workspace root |
+| `moon.work`, nearest `moon.mod` is not a member | That module only | Module root |
+| `"."` listed in `members` | Workspace root is also a module | Workspace root |
+| Workspace root has `moon.mod` but `"."` is missing | Root module skipped, warning | Workspace root |
+| No `moon.work` / `moon.mod` within the boundary | Error | — |
+
+Duplicate module directories are merged. When the same module is also reachable as a standalone root, the workspace build root is preferred.
+
+Imports are resolved lazily by the longest module-name prefix:
+
+```text
+import "demo/greeter/greeter"
+        │
+        ▼
+longest module-name prefix match
+        │
+        ├─ bare module name → root package: <source>/moon.pkg
+        └─ <module>/<pkg>   → <source>/<pkg>/moon.pkg
+                │
+                ▼
+        pkgtype(kind: "foreign_library")?
+                ├─ no  → error
+                └─ yes → moon build on demand in the unit cwd
+```
+
+`<source>` is the `source` field in `moon.mod` (default `"."`).
+
 ## How it works
 
-- When a declared MoonBit package is imported, the plugin runs `moon build --target <backend>` and records the artifact paths from `--output-json`.
+- When an import matches a discovered MoonBit module package, the plugin runs `moon build --target <backend>` and records the artifact paths from `--output-json`. In a workspace, builds run at the workspace root so all members share one `_build`.
 - `js`: the virtual module re-exports the compiled `.js`, so Vite bundles it like ordinary code.
 - `wasm-gc`: the virtual module contains a loader. In dev the `.wasm` is served from `/__moonbit/wasm/...`; in build it is emitted as a hashed asset.
 - Type declarations are written to `moonbit-env.d.ts` (configurable). The `js` backend reuses MoonBit's official `.d.ts`; `wasm-gc` is generated from the package `.mbti`.
@@ -87,7 +148,7 @@ moonbit({
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `projectRoot` | nearest `moon.mod` from Vite root | MoonBit module root |
+| `roots` | `['.']` | Candidate project roots relative to the Vite root; each is searched upward for `moon.work` / `moon.mod` |
 | `backend` | `'js'` | `'js'` / `'wasm-gc'` / `'auto'` (`auto` = wasm-gc for client, js for SSR) |
 | `profile` | `{ dev: 'debug', build: 'release' }` | `moon build` profile; `build` adds `--release` |
 | `types` | `true` | `false` disables declarations; `{ outFile }` changes the output path |
@@ -125,7 +186,7 @@ Select the backend through the plugin option. The example project maps `vite --m
 - The file must be part of the TypeScript program, otherwise imports fail with `TS2307 Cannot find module '<module>/<package>'`. Add it to `tsconfig` (`include` / `files`), or point `types.outFile` into an included directory.
 - `compilerOptions.types` does not affect it: that option only limits auto-loaded `@types/*` packages, while `.d.ts` files picked up through `include` are always part of the program.
 - `skipLibCheck: true` is recommended so generated declarations (especially the `wasm-gc` ones derived from `.mbti`) cannot fail library checking.
-- `js` declarations come from MoonBit's official `.d.ts`; `wasm-gc` declarations come from `.mbti` and only cover basic types across the boundary.
+- `js` declarations come from MoonBit's official `.d.ts`; `wasm-gc` declarations come from `.mbti` and cover a conservative subset. Complex struct/enum signatures are not fully modeled yet.
 - The file is generated output: either commit it and keep it in sync, or leave it out of version control and generate it before typechecking. In CI, run `vite build` first — `tsc --noEmit` alone does not generate it.
 
 A minimal `tsconfig.json`:
@@ -139,36 +200,37 @@ A minimal `tsconfig.json`:
 }
 ```
 
-## Repository example
+## Repository examples
 
-The example is maintained in the repository only and is not included in the published package: [examples/vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit).
+Examples live in the repository only and are not included in the published package.
 
-```
-examples/vite-react-moonbit/
-├─ moon.mod              # module rooted here, source = "src"
-├─ src/moon.pkg          # module root package, imported as "itang/hello_lib"
-├─ src/root.mbt
-├─ src/hello_mbt/        # MoonBit package (foreign_library)
-├─ src/markdown_lib/     # wrapper around a mooncakes package
-```
+| Example | What it covers |
+| --- | --- |
+| [vite-react-moonbit](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-react-moonbit) | Single module; root package, subpackages, mooncakes wrapper, React UI |
+| [vite-moonbit-workspace](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-workspace) | `moon.work` with `"."` (root module) + a member module |
+| [vite-moonbit-roots](https://github.com/haishan-dev/vite-plugin-moonbit/tree/main/examples/vite-moonbit-roots) | Multiple `roots`; imports a module outside the main module tree |
 
 Development commands in this repository:
 
 ```bash
 npm install
-npm run build          # compile the plugin to dist/
-npm run dev            # start the example (js backend)
-npm run build:js       # build the example with js
-npm run build:wasm-gc  # build the example with wasm-gc
-npm run typecheck      # type-check the plugin
-npm run typecheck:example
-npm run typecheck:test # type-check the test suite
-npm run test:example   # equals moon test --target wasm-gc
-npm run test           # unit + integration tests (Vitest)
-npm run test:unit      # pure functions and CLI parsing
-npm run test:integration
-npm run verify         # alias for npm run test
+npm run build                                   # compile the plugin to dist/
+npm run dev -w vite-react-moonbit               # start the single-module example (js)
+npm run dev:wasm-gc -w vite-moonbit-workspace   # workspace example (wasm-gc)
+npm run build:js -w vite-moonbit-roots
+npm run typecheck                               # type-check the plugin
+npm run typecheck:test                          # type-check the test suite
+npm run lint                                    # oxlint (correctness, suspicious, perf)
+npm run lint:fix                                # apply oxlint autofixes
+npm run test                                    # unit + integration tests (Vitest)
+npm run verify                                  # lint + full test suite
 ```
+
+## Upgrading from 0.0.4
+
+- `package.json` `moonbit.dependencies` is no longer read. Move local modules to `moon.work`, or point `roots` at their directories.
+- `projectRoot` is replaced by `roots`; `roots: ['.']` is the default and still searches upward for `moon.mod`.
+- Changing `moon.work` membership while `vite dev` is running requires a dev-server restart in this release.
 
 ## License
 

@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import type { MoonBitLogger } from './logger.js'
 import type { MoonCLI, MoonBuildResult } from './moon-cli.js'
 import type { MoonBitBackend, MoonBitProfile, NormalizedOptions } from './options.js'
-import type { MoonWorkspace } from './workspace.js'
+import type { MoonModule } from './project.js'
 
 export interface BuildTarget {
   backend: MoonBitBackend
   profile: MoonBitProfile
+  module: MoonModule
   packages: string[]
 }
 
@@ -63,20 +64,22 @@ export class BuildScheduler {
   constructor(
     private readonly deps: {
       cli: MoonCLI
-      ws: MoonWorkspace
+      /** moon build cwd and shared _build root */
+      unit: { root: string }
       options: NormalizedOptions
       log: MoonBitLogger
     },
   ) {}
 
   ensure(
+    module: MoonModule,
     backend: MoonBitBackend,
     profile: MoonBitProfile,
     packages: string[],
   ): Promise<MoonBuildResult> {
-    const pkgs = [...packages].sort()
-    const key = this.keyOf(backend, profile, pkgs)
-    this.requested.set(key, { backend, profile, packages: pkgs })
+    const pkgs = packages.toSorted()
+    const key = this.keyOf(module, backend, profile, pkgs)
+    this.requested.set(key, { backend, profile, module, packages: pkgs })
 
     const cached = this.results.get(key)
     if (cached && cached.ok) return Promise.resolve(cached)
@@ -84,7 +87,7 @@ export class BuildScheduler {
     const running = this.inflight.get(key)
     if (running) return running
 
-    const task = this.chain.then(() => this.doBuild(key, backend, profile, pkgs))
+    const task = this.chain.then(() => this.doBuild(key, module, backend, profile, pkgs))
     this.chain = task.then(
       () => undefined,
       () => undefined,
@@ -113,10 +116,10 @@ export class BuildScheduler {
     const targets = [...this.requested.values()]
     for (const target of targets) {
       if (this.disposed) return
-      const key = this.keyOf(target.backend, target.profile, target.packages)
+      const key = this.keyOf(target.module, target.backend, target.profile, target.packages)
       this.results.delete(key)
       try {
-        await this.ensure(target.backend, target.profile, target.packages)
+        await this.ensure(target.module, target.backend, target.profile, target.packages)
       } catch (error) {
         this.deps.log.error(
           `Rebuild failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -126,12 +129,16 @@ export class BuildScheduler {
   }
 
   /** Return only artifacts for the given backend, to avoid mixing backends (e.g. returning a js artifact as wasm). */
-  getArtifact(pkgPath: string, backend: MoonBitBackend): ArtifactRecord | undefined {
-    return this.artifacts.get(`${backend}|${pkgPath}`)
+  getArtifact(
+    moduleName: string,
+    pkgPath: string,
+    backend: MoonBitBackend,
+  ): ArtifactRecord | undefined {
+    return this.artifacts.get(`${backend}|${moduleName}|${pkgPath}`)
   }
 
-  getHash(pkgPath: string, backend: MoonBitBackend): string | undefined {
-    return this.hashes.get(`${backend}|${pkgPath}`)
+  getHash(moduleName: string, pkgPath: string, backend: MoonBitBackend): string | undefined {
+    return this.hashes.get(`${backend}|${moduleName}|${pkgPath}`)
   }
 
   status(): MoonBitStatus {
@@ -156,12 +163,18 @@ export class BuildScheduler {
     }
   }
 
-  private keyOf(backend: MoonBitBackend, profile: MoonBitProfile, packages: string[]): string {
-    return `${backend}|${profile}|${packages.join(',')}`
+  private keyOf(
+    module: MoonModule,
+    backend: MoonBitBackend,
+    profile: MoonBitProfile,
+    packages: string[],
+  ): string {
+    return `${backend}|${profile}|${module.name}|${packages.join(',')}`
   }
 
   private async doBuild(
     key: string,
+    module: MoonModule,
     backend: MoonBitBackend,
     profile: MoonBitProfile,
     packages: string[],
@@ -169,14 +182,14 @@ export class BuildScheduler {
     if (this.disposed) throw new Error('[vite-plugin-moonbit] scheduler has been disposed')
     const log = this.deps.log
     const result = await this.deps.cli.build({
-      moonRoot: this.deps.ws.moonRoot,
+      moonRoot: this.deps.unit.root,
       backend,
       profile,
-      packages: packages.map((pkgPath) => this.deps.ws.buildPath(pkgPath)),
+      packages: packages.map((pkgPath) => module.workspace.buildArg(this.deps.unit.root, pkgPath)),
       targetDir: this.deps.options.targetDir,
     })
     for (const artifact of result.artifacts) {
-      artifact.pkgPath = this.matchPackage(artifact.package, packages)
+      artifact.pkgPath = this.matchPackage(artifact.package, module, packages)
     }
 
     let changed = false
@@ -187,7 +200,7 @@ export class BuildScheduler {
       for (const artifact of result.artifacts) {
         if (artifact.pkgPath === undefined || !artifact.path) continue
         const hash = hashFile(artifact.path)
-        const hashKey = `${backend}|${artifact.pkgPath}`
+        const hashKey = `${backend}|${module.name}|${artifact.pkgPath}`
         const previous = this.hashes.get(hashKey)
         if (previous !== hash) changed = true
         this.hashes.set(hashKey, hash)
@@ -227,10 +240,14 @@ export class BuildScheduler {
     return result
   }
 
-  private matchPackage(packageId: string, packages: string[]): string | undefined {
+  private matchPackage(
+    packageId: string,
+    module: MoonModule,
+    packages: string[],
+  ): string | undefined {
     for (const pkgPath of packages) {
-      if (packageId === this.deps.ws.packageId(pkgPath)) return pkgPath
-      if (packageId.endsWith(`/${pkgPath}`)) return pkgPath
+      if (packageId === module.workspace.packageId(pkgPath)) return pkgPath
+      if (pkgPath && packageId.endsWith(`/${pkgPath}`)) return pkgPath
     }
     return undefined
   }

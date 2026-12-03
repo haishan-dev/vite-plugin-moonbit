@@ -11,21 +11,6 @@ export function isInside(child: string, parent: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
-/** Walk upward from start to find moon.mod; throw if it is not found up to the drive root. */
-export function findMoonRoot(start: string): string {
-  let dir = path.resolve(start)
-  for (;;) {
-    if (fs.existsSync(path.join(dir, 'moon.mod'))) return dir
-    const parent = path.dirname(dir)
-    if (parent === dir) {
-      throw moonbitError(
-        `Could not find moon.mod in ${normalizePath(path.resolve(start))} or any parent directory; set projectRoot if the project is in a subdirectory`,
-      )
-    }
-    dir = parent
-  }
-}
-
 export interface PackageMeta {
   /** Package path relative to the moon module root (forward slashes) */
   path: string
@@ -46,21 +31,16 @@ export interface PackageMeta {
 }
 
 export interface WorkspaceInit {
-  /** Vite root (used for displaying relative paths) */
-  root: string
-  /** Moon module root explicitly specified by the user */
-  projectRoot?: string
-  /** Known moon module root (skips the upward search; used for package.json dependency resolution) */
-  moonRoot?: string
+  /** Moon module root (the directory containing moon.mod) */
+  moonRoot: string
 }
 
 /**
- * MoonWorkspace: moon root discovery, moon.mod / moon.pkg parsing, and package metadata caching.
- * The cwd of every moon build is always moonRoot (DC-4).
+ * MoonWorkspace: moon.mod / moon.pkg parsing and package metadata caching.
+ * The moon build cwd is the module root, or the workspace root for moon.work members.
  */
 export class MoonWorkspace {
-  readonly viteRoot: string
-  /** Directory containing moon.mod (the cwd of moon build) */
+  /** Directory containing moon.mod */
   readonly moonRoot: string
   /** Source root: the source of moon.mod (default "."); package paths are resolved relative to it */
   readonly sourceRoot: string
@@ -68,9 +48,7 @@ export class MoonWorkspace {
   private readonly cache = new Map<string, PackageMeta>()
 
   constructor(init: WorkspaceInit) {
-    this.viteRoot = path.resolve(init.root)
-    const start = init.projectRoot ? path.resolve(init.projectRoot) : this.viteRoot
-    this.moonRoot = init.moonRoot ? path.resolve(init.moonRoot) : findMoonRoot(start)
+    this.moonRoot = path.resolve(init.moonRoot)
     this.sourceRoot = readModuleSource(this.moonRoot)
     this.moduleName = readModuleName(this.moonRoot)
   }
@@ -83,9 +61,9 @@ export class MoonWorkspace {
     return path.join(this.sourceRoot, pkgPath)
   }
 
-  /** The package path received by the moon CLI, relative to the module root (prefixed with source when source != "."). */
-  buildPath(pkgPath: string): string {
-    return normalizePath(path.relative(this.moonRoot, this.packageDir(pkgPath))) || '.'
+  /** The package argument passed to the moon CLI, relative to the build root (module root or workspace root). */
+  buildArg(buildRoot: string, pkgPath: string): string {
+    return normalizePath(path.relative(buildRoot, this.packageDir(pkgPath))) || '.'
   }
 
   /** Read package metadata (cached by moon.pkg mtime). */
@@ -118,7 +96,10 @@ export class MoonWorkspace {
       kind,
       useJsBuiltinString: /"use-js-builtin-string"\s*:\s*true/.test(text),
       exportMemoryName: /"export-memory-name"\s*:\s*"([^"]+)"/.exec(text)?.[1],
-      artifactName: path.basename(dir),
+      artifactName:
+        pkgPath === ''
+          ? this.moduleName.split('/').pop() || path.basename(dir)
+          : path.basename(dir),
       packageId: this.packageId(pkgPath),
       mtimeMs,
     }
@@ -174,11 +155,14 @@ export class MoonWorkspace {
         if (entry.name === '_build' || entry.name === '.mooncakes' || entry.name === 'node_modules' || entry.name === '.git') {
           continue
         }
-        walk(path.join(dir, entry.name))
+        const child = path.join(dir, entry.name)
+        // A nested moon.mod is a separate module (workspace member); its packages do not belong to this module
+        if (child !== this.sourceRoot && fs.existsSync(path.join(child, 'moon.mod'))) continue
+        walk(child)
       }
     }
     walk(this.sourceRoot)
-    return packages.sort((a, b) => a.path.localeCompare(b.path))
+    return packages.toSorted((a, b) => a.path.localeCompare(b.path))
   }
 
   /** Whether this is a MoonBit source file (used for hotUpdate swallowing and watch decisions). */

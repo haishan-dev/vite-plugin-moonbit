@@ -15,3 +15,5 @@ moonbit-env.d.ts
 
 .idea/
 .openidea/
+
+.tmp/

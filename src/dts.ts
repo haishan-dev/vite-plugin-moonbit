@@ -146,7 +146,7 @@ function collectOpaqueTypes(mbti: string, source: string): string[] {
   for (const text of [mbti, source]) {
     for (const match of text.matchAll(re)) names.add(match[1])
   }
-  return [...names].sort()
+  return [...names].toSorted()
 }
 
 function splitTopLevel(text: string): string[] {
@@ -367,6 +367,13 @@ export function writeDts(file: string, content: string): boolean {
     if (previous === content) return false
   }
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(file, content, 'utf8')
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  fs.writeFileSync(temp, content, 'utf8')
+  try {
+    fs.renameSync(temp, file)
+  } catch (error) {
+    fs.rmSync(temp, { force: true })
+    throw error
+  }
   return true
 }

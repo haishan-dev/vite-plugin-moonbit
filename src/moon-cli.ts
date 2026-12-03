@@ -134,7 +134,7 @@ export class MoonCLI {
       ...this.opts.extraArgs,
       ...(req.targetDir ? ['--target-dir', req.targetDir] : []),
       '--output-json',
-      ...[...req.packages].sort(),
+      ...req.packages.toSorted(),
     ]
     const command = `${this.opts.moonBin} ${args.join(' ')}`
     const { code, stdout, stderr } = await this.spawnMoon(args, req.moonRoot)

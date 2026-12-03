@@ -1,0 +1,23 @@
+{
+  "name": "vite-moonbit-roots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:wasm-gc": "vite --mode wasm-gc",
+    "build": "vite build",
+    "build:js": "vite build --mode js",
+    "build:wasm-gc": "vite build --mode wasm-gc",
+    "preview": "vite preview",
+    "preview:wasm-gc": "vite preview --mode wasm-gc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@haishan-dev/vite-plugin-moonbit": "file:../.."
+  },
+  "devDependencies": {
+    "typescript": "7.1.0-beta",
+    "vite": "^8.4.0"
+  }
+}

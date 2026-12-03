@@ -1,7 +1,14 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { moonbitError, type NormalizedOptions } from './options.js'
-import { MoonWorkspace, findMoonRoot, isInside, normalizePath } from './workspace.js'
+import { canonicalPath, discoverModules, samePath } from './discovery.js'
+import { MoonWorkspace, isInside, normalizePath } from './workspace.js'
+
+/** Modules sharing one moon build cwd and one _build directory. */
+export interface MoonBuildUnit {
+  /** moon build cwd: the module root, or the workspace root for moon.work members */
+  root: string
+  modules: MoonModule[]
+}
 
 /** A resolved MoonBit module (the directory containing moon.mod). */
 export interface MoonModule {
@@ -10,6 +17,8 @@ export interface MoonModule {
   /** Absolute path of the module root */
   root: string
   workspace: MoonWorkspace
+  /** The build unit this module belongs to */
+  unit: MoonBuildUnit
   /** Source description, used for logs and error messages */
   source: string
 }
@@ -28,7 +37,7 @@ export interface TypePackage {
 }
 
 export interface MoonProjectInit {
-  /** Vite root, used to resolve package.json and relative paths */
+  /** Vite root, used to resolve options.roots and relative paths */
   root: string
   options: NormalizedOptions
 }
@@ -40,76 +49,28 @@ export function splitSpecifier(id: string): { bare: string; query: string } {
   return { bare: id.slice(0, index), query: id.slice(index + 1) }
 }
 
-function readMoonbitDependencies(root: string): Map<string, string> {
-  const file = path.join(root, 'package.json')
-  if (!fs.existsSync(file)) return new Map()
-  let pkg: unknown
-  try {
-    pkg = JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch (error) {
-    throw moonbitError(
-      `Failed to parse ${normalizePath(file)}: ${error instanceof Error ? error.message : String(error)}`,
-    )
-  }
-  const deps = (pkg as { moonbit?: { dependencies?: unknown } })?.moonbit?.dependencies
-  if (deps === undefined) return new Map()
-  if (!deps || typeof deps !== 'object' || Array.isArray(deps)) {
-    throw moonbitError('package.json "moonbit.dependencies" must be an object of the form { "<module>": "<spec>" }')
-  }
-  return new Map(Object.entries(deps as Record<string, string>))
-}
-
-/** Only local modules are supported: local:<path> / file:<path> / link:<path> / relative path. */
-function resolveLocalSpec(spec: string): string | null {
-  for (const prefix of ['local:', 'file:', 'link:']) {
-    if (spec.startsWith(prefix)) return spec.slice(prefix.length)
-  }
-  if (spec.startsWith('.') || path.isAbsolute(spec)) return spec
-  return null
-}
-
 /**
- * MoonProject: reads moonbit.dependencies from package.json (local modules only),
- * registers local MoonBit modules, and resolves bare imports to <module>/<pkg>.
+ * MoonProject: discovers MoonBit modules from options.roots (moon.work / moon.mod),
+ * registers them, and resolves bare imports to <module>/<pkg>.
  */
 export class MoonProject {
   readonly viteRoot: string
   readonly options: NormalizedOptions
   readonly modules: MoonModule[] = []
+  readonly units: MoonBuildUnit[] = []
+  /** Discovery warnings; the caller decides when to print them. */
+  readonly warnings: string[] = []
   private readonly byName = new Map<string, MoonModule>()
+  private readonly unitByRoot = new Map<string, MoonBuildUnit>()
 
   constructor(init: MoonProjectInit) {
     this.viteRoot = path.resolve(init.root)
     this.options = init.options
 
-    for (const [name, spec] of readMoonbitDependencies(this.viteRoot)) {
-      if (typeof spec !== 'string') {
-        throw moonbitError(`package.json moonbit.dependencies["${name}"] must be a string`)
-      }
-      const local = resolveLocalSpec(spec)
-      if (local === null) {
-        throw moonbitError(
-          `moonbit.dependencies["${name}"] = "${spec}" only supports local paths (local:<path> / file:<path> / relative path). ` +
-            'Declare mooncakes dependencies in moon.mod and expose them to JS through a foreign_library wrapper package',
-        )
-      }
-      const depRoot = path.isAbsolute(local) ? local : path.resolve(this.viteRoot, local)
-      if (!fs.existsSync(depRoot)) {
-        throw moonbitError(`moonbit.dependencies["${name}"] points to a path that does not exist: ${normalizePath(depRoot)}`)
-      }
-      this.register(name, depRoot, `package.json moonbit.dependencies["${name}"] = "${spec}"`)
-    }
-
-    if (this.modules.length === 0) {
-      const start = this.options.projectRoot
-        ? path.resolve(this.viteRoot, this.options.projectRoot)
-        : this.viteRoot
-      const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: findMoonRoot(start) })
-      this.register(
-        workspace.moduleName,
-        workspace.moonRoot,
-        this.options.projectRoot ? 'options.projectRoot' : 'automatic moon.mod discovery',
-      )
+    const discovered = discoverModules({ viteRoot: this.viteRoot, roots: init.options.roots })
+    this.warnings.push(...discovered.warnings)
+    for (const item of discovered.modules) {
+      this.register(item.root, item.unitRoot, item.source)
     }
   }
 
@@ -120,7 +81,7 @@ export class MoonProject {
   /** Match bare imports by the longest module-name prefix. */
   resolveImport(id: string): ResolvedMoonPackage | null {
     const { bare } = splitSpecifier(id)
-    const modules = [...this.modules].sort((a, b) => b.name.length - a.name.length)
+    const modules = this.modules.toSorted((a, b) => b.name.length - a.name.length)
     for (const module of modules) {
       // A package declared at the module root (moon.pkg next to moon.mod) is imported as the module name itself
       if (bare === module.name) {
@@ -161,8 +122,8 @@ export class MoonProject {
 
   findModuleForFile(file: string): MoonModule | undefined {
     const abs = path.resolve(file)
-    return [...this.modules]
-      .sort((a, b) => b.root.length - a.root.length)
+    return this.modules
+      .toSorted((a, b) => b.root.length - a.root.length)
       .find((module) => isInside(abs, module.root))
   }
 
@@ -178,31 +139,44 @@ export class MoonProject {
     return this.modules.map((module) => module.root)
   }
 
-  private register(name: string, root: string, source: string): MoonModule {
+  unitRoots(): string[] {
+    return this.units.map((unit) => unit.root)
+  }
+
+  private register(root: string, unitRoot: string, source: string): MoonModule {
+    const workspace = new MoonWorkspace({ moonRoot: root })
+    const name = workspace.moduleName
     const existing = this.byName.get(name)
     if (existing) {
-      if (path.resolve(existing.root) !== path.resolve(root)) {
+      if (!samePath(existing.root, root)) {
         throw moonbitError(
-          `MoonBit module "${name}" is declared in two different directories: ${normalizePath(existing.root)} and ${normalizePath(root)}`,
+          `MoonBit module "${name}" is discovered in two different directories: ${normalizePath(existing.root)} and ${normalizePath(root)}`,
         )
       }
       return existing
     }
-    const workspace = new MoonWorkspace({ root: this.viteRoot, moonRoot: root })
-    if (workspace.moduleName !== name) {
-      throw moonbitError(
-        `${source} declares the name "${name}", but the matching moon.mod has name "${workspace.moduleName}"; they must be identical`,
-      )
-    }
+    const unit = this.unitFor(unitRoot)
     const module: MoonModule = {
       name,
       root: workspace.moonRoot,
       workspace,
+      unit,
       source,
     }
     this.modules.push(module)
     this.byName.set(name, module)
+    unit.modules.push(module)
     return module
+  }
+
+  private unitFor(root: string): MoonBuildUnit {
+    const key = canonicalPath(root)
+    const existing = this.unitByRoot.get(key)
+    if (existing) return existing
+    const unit: MoonBuildUnit = { root: path.resolve(root), modules: [] }
+    this.unitByRoot.set(key, unit)
+    this.units.push(unit)
+    return unit
   }
 
   private assertPackage(module: MoonModule, pkgPath: string): void {
